@@ -345,7 +345,7 @@ export const ReportsView: React.FC = () => {
       companyName: settings.companyName,
       paperSize: 'A4',
     });
-    addToast('success', 'تم تنزيل التقرير بصيغة HTML جاهز للطباعة أو حفظ PDF');
+    addToast('info', 'اختر مكان حفظ ملف PDF');
   };
 
   return (
@@ -392,7 +392,7 @@ export const ReportsView: React.FC = () => {
           <button
             onClick={handleDownloadHtml}
             className="p-2.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer"
-            title="تنزيل التقرير كملف HTML للطباعة"
+            title="حفظ كملف PDF"
           >
             <Download className="w-4 h-4 text-slate-700" />
           </button>

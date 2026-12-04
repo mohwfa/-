@@ -80,7 +80,7 @@ export const TreasuryStatementModal: React.FC<TreasuryStatementModalProps> = ({
       companyName: settings.companyName,
       paperSize: 'A4',
     });
-    addToast('success', 'تم تنزيل كشف الحساب بصيغة HTML جاهز للطباعة أو حفظ PDF');
+    addToast('info', 'اختر مكان حفظ ملف PDF');
   };
 
   return (
@@ -136,7 +136,7 @@ export const TreasuryStatementModal: React.FC<TreasuryStatementModalProps> = ({
             <button
               onClick={handleDownloadHtml}
               className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition-colors cursor-pointer"
-              title="تنزيل كشف الحركات بصيغة HTML جاهز للطباعة"
+              title="حفظ كملف PDF"
             >
               <Download className="w-4 h-4" />
             </button>

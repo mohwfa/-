@@ -17,8 +17,8 @@ import { PrintSlipModal } from './components/Print/PrintSlipModal';
 import { CompanySettingsModal } from './components/CompanySettingsModal';
 import { AboutSystemModal } from './components/AboutSystemModal';
 import { LockScreen } from './components/Auth/LockScreen';
-import { PublicStatementPortal } from './components/Portal/PublicStatementPortal';
 import { Invoice, InvoiceType, Voucher, VoucherType } from './types';
+import { SingleCompanyBundle } from './utils/storage';
 
 function MainApp() {
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
@@ -206,32 +206,9 @@ function MainApp() {
   );
 }
 
-export default function App() {
-  const [portalToken, setPortalToken] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const params = new URLSearchParams(window.location.search);
-    const portal = params.get('portal');
-    const token = params.get('token');
-    if (portal === 'statement' && token) {
-      return token;
-    }
-    return null;
-  });
-
-  if (portalToken) {
-    return (
-      <PublicStatementPortal
-        token={portalToken}
-        onExitPortal={() => {
-          setPortalToken(null);
-          window.history.pushState({}, '', window.location.pathname);
-        }}
-      />
-    );
-  }
-
+export default function App({ initialBundle }: { initialBundle: SingleCompanyBundle }) {
   return (
-    <AppProvider>
+    <AppProvider initialBundle={initialBundle}>
       <MainApp />
     </AppProvider>
   );

@@ -53,7 +53,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
     updateSettings,
     currentUser,
     users,
-    setCurrentUser,
+    requestUserSwitch,
     lockSystem,
     exportDatabase,
     importDatabase,
@@ -912,8 +912,9 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
                       <div
                         key={u.id}
                         onClick={() => {
-                          setCurrentUser(u);
-                          addToast('info', `تم التبديل بنجاح إلى: ${u.fullName} (${u.role})`);
+                          if (isActive) return;
+                          onClose();
+                          requestUserSwitch(u.id);
                         }}
                         className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                           isActive

@@ -42,7 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
     settings,
     currentUser,
     users,
-    setCurrentUser,
+    requestUserSwitch,
     exportDatabase,
     importDatabase,
     resetToDemoData,
@@ -271,14 +271,13 @@ export const Header: React.FC<HeaderProps> = ({
 
                   {/* Switch User List */}
                   <div className="space-y-1 mb-2">
-                    <div className="text-[10px] font-bold text-slate-400 px-2">تبديل المستخدم (لاختبار الصلاحيات):</div>
+                    <div className="text-[10px] font-bold text-slate-400 px-2">تبديل المستخدم (يتطلب كلمة المرور):</div>
                     {users.map((u) => (
                       <button
                         key={u.id}
                         onClick={() => {
-                          setCurrentUser(u);
                           setSettingsMenuOpen(false);
-                          addToast('info', `تم التبديل إلى المستخدم: ${u.fullName}`);
+                          requestUserSwitch(u.id);
                         }}
                         className={`w-full text-right px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors cursor-pointer ${
                           currentUser.id === u.id

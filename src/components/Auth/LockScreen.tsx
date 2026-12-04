@@ -1,14 +1,24 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Lock, Key, Shield, UserCheck, Eye, EyeOff, Building, ArrowRight } from 'lucide-react';
 
 export const LockScreen: React.FC = () => {
-  const { isLocked, currentUser, users, unlockSystem, switchUserWithPassword, settings } = useApp();
+  const { isLocked, currentUser, users, unlockSystem, switchUserWithPassword, settings, pendingSwitchUserId, cancelUserSwitch } =
+    useApp();
 
   const [password, setPassword] = useState('');
   const [selectedUserId, setSelectedUserId] = useState(currentUser.id);
   const [showPassword, setShowPassword] = useState(false);
   const [isSwitchingUser, setIsSwitchingUser] = useState(false);
+
+  // عند طلب تبديل المستخدم من القائمة: افتح وضع التبديل مع تحديد المستخدم المطلوب
+  useEffect(() => {
+    if (isLocked && pendingSwitchUserId) {
+      setSelectedUserId(pendingSwitchUserId);
+      setIsSwitchingUser(true);
+      setPassword('');
+    }
+  }, [isLocked, pendingSwitchUserId]);
 
   if (!isLocked) return null;
 
@@ -80,6 +90,9 @@ export const LockScreen: React.FC = () => {
                   onClick={() => {
                     setSelectedUserId(currentUser.id);
                     setIsSwitchingUser(false);
+                    setPassword('');
+                    // إذا كان التبديل مطلوباً من داخل البرنامج: العودة للمستخدم الحالي مباشرة
+                    if (pendingSwitchUserId) cancelUserSwitch();
                   }}
                   className="text-xs text-slate-500 hover:underline"
                 >

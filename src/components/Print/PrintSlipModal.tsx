@@ -131,12 +131,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({
       companyName: settings.companyName,
       paperSize,
     });
-    addToast(
-      'success',
-      isVoucherA5
-        ? 'تم تنزيل السند بصيغة HTML جاهز للطباعة بمقاس A5 أفقي'
-        : 'تم تنزيل المستند بصيغة HTML جاهز للطباعة بمقاس A4'
-    );
+    addToast('info', isVoucherA5 ? 'اختر مكان حفظ السند (PDF بمقاس A5 أفقي)' : 'اختر مكان حفظ المستند (PDF بمقاس A4)');
   };
 
   const handleSaveManualItems = () => {
@@ -280,7 +275,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
               type="button"
               onClick={handleDownloadHtml}
               className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition-colors cursor-pointer"
-              title="تنزيل المستند كملف HTML للطباعة"
+              title="حفظ كملف PDF"
             >
               <Download className="w-4 h-4" />
             </button>

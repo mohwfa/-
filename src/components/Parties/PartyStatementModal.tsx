@@ -14,23 +14,29 @@ import {
 } from 'lucide-react';
 import { printElement, openPrintWindow, downloadPrintableHtml } from '../../utils/printHelper';
 import { getPrintStyles } from '../../utils/printStyleHelper';
-import { Download, Globe, Share2 } from 'lucide-react';
-import { SharePartyPortalModal } from './SharePartyPortalModal';
+import { Download, Share2 } from 'lucide-react';
+import { ShareStatementModal } from './ShareStatementModal';
 
 interface PartyStatementModalProps {
   isOpen: boolean;
   onClose: () => void;
   party: Party | null;
+  /** فتح نافذة المشاركة مباشرة عند عرض الكشف */
+  openShareOnMount?: boolean;
 }
 
 export const PartyStatementModal: React.FC<PartyStatementModalProps> = ({
   isOpen,
   onClose,
   party,
+  openShareOnMount = false,
 }) => {
   const { getPartyStatement, getPartyBalance, settings, currentUser, addToast } = useApp();
   const printStyles = getPrintStyles(settings);
   const [isShareModalOpen, setIsShareModalOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (isOpen && openShareOnMount) setIsShareModalOpen(true);
+  }, [isOpen, openShareOnMount, party?.id]);
 
   const statement = useMemo(() => {
     if (!party) return [];
@@ -82,7 +88,7 @@ export const PartyStatementModal: React.FC<PartyStatementModalProps> = ({
       companyName: settings.companyName,
       paperSize: 'A4',
     });
-    addToast('success', 'تم تنزيل كشف الحساب بصيغة HTML جاهز للطباعة أو حفظ PDF');
+    addToast('info', 'اختر مكان حفظ ملف PDF');
   };
 
   return (
@@ -127,10 +133,10 @@ export const PartyStatementModal: React.FC<PartyStatementModalProps> = ({
             <button
               onClick={() => setIsShareModalOpen(true)}
               className="px-3.5 py-2 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-              title="مشاركة رابط كشف حساب مباشر للعميل أو المورد مع تحديث فوري"
+              title="حفظ كشف الحساب PDF وإرساله للعميل أو المورد"
             >
-              <Globe className="w-4 h-4 text-teal-600" />
-              <span>رابط كشف الحساب المباشر 🔗</span>
+              <Share2 className="w-4 h-4 text-teal-600" />
+              <span>مشاركة كشف الحساب (PDF)</span>
             </button>
             <button
               onClick={handlePrint}
@@ -150,7 +156,7 @@ export const PartyStatementModal: React.FC<PartyStatementModalProps> = ({
             <button
               onClick={handleDownloadHtml}
               className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition-colors cursor-pointer"
-              title="تنزيل كشف الحساب بصيغة HTML جاهز للطباعة"
+              title="حفظ كملف PDF"
             >
               <Download className="w-4 h-4" />
             </button>
@@ -412,10 +418,11 @@ export const PartyStatementModal: React.FC<PartyStatementModalProps> = ({
         </div>
       </div>
 
-      <SharePartyPortalModal
+      <ShareStatementModal
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         party={party}
+        printableElementId="partyPrintableArea"
       />
     </div>
   );
