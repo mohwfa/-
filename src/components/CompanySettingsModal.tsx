@@ -49,6 +49,7 @@ import {
   invoiceClosingText,
 } from './Print/DocumentParts';
 import { defaultCurrencyWords } from '../utils/tafqit';
+import { desktopApi } from '../utils/storage';
 
 export type SettingsTab = 'general' | 'print' | 'dashboard' | 'admin' | 'fiscal';
 
@@ -69,6 +70,7 @@ interface CompanySettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigateToUsers?: () => void;
+  onOpenBackups?: () => void;
   initialTab?: SettingsTab;
 }
 
@@ -76,6 +78,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   isOpen,
   onClose,
   onNavigateToUsers,
+  onOpenBackups,
   initialTab,
 }) => {
   const {
@@ -127,6 +130,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   );
   const [statementFooterNote, setStatementFooterNote] = useState(settings.statementFooterNote || '');
   const [brandColor, setBrandColor] = useState(settings.brandColor || DEFAULT_BRAND_COLOR);
+  const [applyBrandToUi, setApplyBrandToUi] = useState<boolean>(settings.applyBrandToUi !== false);
   const [docHeaderStyle, setDocHeaderStyle] = useState<DocHeaderStyle>(settings.docHeaderStyle || 'line');
   const [showAmountInWords, setShowAmountInWords] = useState<boolean>(settings.showAmountInWords !== false);
   const [currencyName, setCurrencyName] = useState(settings.currencyName || '');
@@ -241,6 +245,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
       // الهوية والملاحظات الختامية
       brandColor: /^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : DEFAULT_BRAND_COLOR,
       docHeaderStyle,
+      applyBrandToUi,
       showAmountInWords,
       currencyName: currencyName.trim() || undefined,
       currencyFractionName: currencyFractionName.trim() || undefined,
@@ -250,7 +255,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
       dashboardWidgets,
     });
 
-    addToast('success', 'تم حفظ إعدادات الشركة وتنسيقات الطباعة بنجاح');
+    addToast('success', 'تم حفظ الإعدادات بنجاح');
     onClose();
   };
 
@@ -294,7 +299,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                إعدادات المنشأة وتنسيق مستندات الطباعة
+                الإعدادات
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 تعديل بيانات الشركة والشعار والتحكم الكامل في أحجام وتنسيقات ورقة الطباعة
@@ -321,10 +326,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             }`}
           >
             <Printer className="w-4 h-4 text-emerald-600" />
-            <span>تنسيق مستندات الطباعة يدوياً</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">
-              جديد
-            </span>
+            <span>الطباعة والهوية</span>
           </button>
 
           <button
@@ -337,7 +339,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             }`}
           >
             <Building className="w-4 h-4 text-slate-500" />
-            <span>بيانات الشركة وشعار الحساب</span>
+            <span>بيانات المنشأة</span>
           </button>
 
           <button
@@ -363,7 +365,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             }`}
           >
             <Shield className="w-4 h-4 text-indigo-600" />
-            <span>الإدارة والمستخدمين والصلاحيات</span>
+            <span>المستخدمون والبيانات</span>
           </button>
 
           <button
@@ -431,6 +433,15 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
                     />
                   </label>
                 </div>
+                <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={applyBrandToUi}
+                    onChange={(e) => setApplyBrandToUi(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                  <span>تطبيق هذا اللون على واجهة البرنامج أيضاً (الأزرار والقوائم)</span>
+                </label>
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   {(
                     [
@@ -1242,6 +1253,24 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
                   <Database className="w-4 h-4 text-slate-600" />
                   <span>النسخ الاحتياطي وحماية البيانات محلياً</span>
                 </div>
+                {desktopApi && onOpenBackups && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenBackups();
+                    }}
+                    className="w-full p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 text-right flex items-center gap-3 cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4 text-emerald-700" />
+                    <span>
+                      <span className="block text-xs font-bold text-slate-900">النسخ الاحتياطية اليومية والاستعادة</span>
+                      <span className="block text-[10px] text-slate-500">
+                        عرض النسخ التلقائية واسترجاع البيانات إلى أي يوم سابق
+                      </span>
+                    </span>
+                  </button>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
@@ -1433,7 +1462,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
               className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-emerald-600/30 transition-all active:scale-95 cursor-pointer"
             >
               <CheckCircle className="w-4 h-4" />
-              <span>حفظ الإعدادات وتنسيقات الطباعة</span>
+              <span>حفظ الإعدادات</span>
             </button>
           </div>
         </div>

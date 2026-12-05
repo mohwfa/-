@@ -15,4 +15,14 @@ contextBridge.exposeInMainWorld('desktopApi', {
   getInfo: () => ipcRenderer.invoke('app:info'),
   openBackupFolder: () => ipcRenderer.invoke('app:openBackupFolder'),
   backupNow: () => ipcRenderer.invoke('app:backupNow'),
+  listBackups: () => ipcRenderer.invoke('backup:list'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  getUpdateStatus: () => ipcRenderer.invoke('update:getStatus'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateStatus: (cb: (status: unknown) => void) => {
+    const listener = (_e: unknown, status: unknown) => cb(status);
+    ipcRenderer.on('update:status', listener);
+    return () => ipcRenderer.removeListener('update:status', listener);
+  },
+  restoreBackup: (fileName: string | null) => ipcRenderer.invoke('backup:restore', fileName),
 });

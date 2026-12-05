@@ -17,10 +17,16 @@ import { PrintSlipModal } from './components/Print/PrintSlipModal';
 import { CompanySettingsModal, type SettingsTab } from './components/CompanySettingsModal';
 import { AboutSystemModal } from './components/AboutSystemModal';
 import { LockScreen } from './components/Auth/LockScreen';
+import { SetupWizard } from './components/Setup/SetupWizard';
+import { UpdateBanner } from './components/UpdateBanner';
+import { useBrandTheme } from './utils/brandTheme';
+import { BackupRestoreModal } from './components/Settings/BackupRestoreModal';
 import { Invoice, InvoiceType, Voucher, VoucherType } from './types';
 import { SingleCompanyBundle } from './utils/storage';
 
 function MainApp() {
+  const { settings } = useApp();
+  useBrandTheme(settings.brandColor, settings.applyBrandToUi !== false);
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
 
   // Modals state
@@ -38,6 +44,7 @@ function MainApp() {
     SettingsTab
   >('general');
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
+  const [isBackupsOpen, setIsBackupsOpen] = useState(false);
 
   const handleOpenCompanySettings = (
     tab: SettingsTab = 'general'
@@ -94,8 +101,18 @@ function MainApp() {
     setIsVoucherModalOpen(true);
   };
 
+  if (settings.setupCompleted === false) {
+    return (
+      <>
+        <SetupWizard />
+        <ToastContainer />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-100/70 text-slate-800 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
+      <UpdateBanner />
       <Header
         onOpenNewInvoice={() => handleOpenNewInvoice('sale')}
         onOpenNewVoucher={() => handleOpenNewVoucher('receipt')}
@@ -103,6 +120,7 @@ function MainApp() {
         onNavigateToUsers={() => setCurrentTab('users')}
         onOpenCompanySettings={handleOpenCompanySettings}
         onOpenAbout={() => setIsAboutModalOpen(true)}
+        onOpenBackups={() => setIsBackupsOpen(true)}
       />
 
       <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-4 p-3 sm:p-5 lg:p-6">
@@ -192,13 +210,17 @@ function MainApp() {
         onClose={() => setIsCompanySettingsOpen(false)}
         onNavigateToUsers={() => setCurrentTab('users')}
         initialTab={companySettingsInitialTab}
+        onOpenBackups={() => setIsBackupsOpen(true)}
       />
+
+      <BackupRestoreModal isOpen={isBackupsOpen} onClose={() => setIsBackupsOpen(false)} />
 
       <AboutSystemModal
         isOpen={isAboutModalOpen}
         onClose={() => setIsAboutModalOpen(false)}
         onNavigateToTab={(tab) => setCurrentTab(tab)}
         onOpenCompanySettings={handleOpenCompanySettings}
+        onOpenBackups={() => setIsBackupsOpen(true)}
       />
 
       <LockScreen />

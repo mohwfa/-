@@ -3,8 +3,19 @@ import assert from 'node:assert';
 import { buildBundle } from './storage';
 import { initialUsers, initialParties } from '../data/initialData';
 
-test('buildBundle falls back to defaults for keys never saved', () => {
+test('buildBundle starts a fresh install empty with the setup wizard', () => {
   const b = buildBundle({});
+  assert.strictEqual(b.settings.setupCompleted, false);
+  assert.strictEqual(b.settings.companyName, '');
+  assert.strictEqual(b.invoices.length, 0);
+  assert.deepStrictEqual(b.parties.map((p) => p.id), ['party_cash']);
+  assert.strictEqual(b.users.length, 1);
+  assert.strictEqual(b.isLocked, false);
+});
+
+test('buildBundle falls back to defaults for keys never saved (existing install)', () => {
+  const b = buildBundle({ invoices: [] });
+  assert.notStrictEqual(b.settings.setupCompleted, false);
   assert.strictEqual(b.parties.length, initialParties.length);
   assert.deepStrictEqual(b.transfers, []);
   assert.strictEqual(b.currentUser.id, initialUsers[0].id);

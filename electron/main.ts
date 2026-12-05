@@ -2,7 +2,18 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { COLLECTIONS, FinanceDatabase, KV_KEYS, runDailyBackup, type CollectionName, type KvKey } from './db';
+import {
+  COLLECTIONS,
+  FinanceDatabase,
+  KV_KEYS,
+  isValidBackupFile,
+  listBackups,
+  replaceDatabaseFile,
+  runDailyBackup,
+  type CollectionName,
+  type KvKey,
+} from './db';
+import { setupAutoUpdater } from './updater';
 
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
 let mainWindow: BrowserWindow | null = null;
@@ -172,6 +183,48 @@ function registerIpc() {
     return shell.openPath(backupDir());
   });
 
+  ipcMain.handle('backup:list', () => listBackups(backupDir()));
+
+  // استعادة نسخة احتياطية: من مجلد النسخ (بالاسم) أو من ملف يختاره المستخدم
+  ipcMain.handle('backup:restore', async (_e, fileName: string | null) => {
+    if (!mainWindow) return { restored: false };
+    let source: string;
+    if (fileName) {
+      if (path.basename(fileName) !== fileName) throw new Error('Invalid backup name');
+      source = path.join(backupDir(), fileName);
+    } else {
+      const res = await dialog.showOpenDialog(mainWindow, {
+        title: 'اختر ملف النسخة الاحتياطية',
+        defaultPath: backupDir(),
+        filters: [{ name: 'قاعدة بيانات', extensions: ['db'] }],
+        properties: ['openFile'],
+      });
+      if (res.canceled || !res.filePaths[0]) return { restored: false };
+      source = res.filePaths[0];
+    }
+    if (!fs.existsSync(source) || !isValidBackupFile(source)) {
+      return { restored: false, error: 'الملف ليس نسخة احتياطية صالحة لهذا البرنامج' };
+    }
+    const current = getDb();
+    // نسخة أمان من الوضع الحالي قبل الاستبدال
+    const safety = path.join(backupDir(), `finance-before-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
+    await current.backupTo(safety);
+    // نسخ الملف المختار إلى مكان مؤقت أولاً (قد يكون داخل مجلد النسخ نفسه)
+    const tmp = path.join(os.tmpdir(), `sf-restore-${Date.now()}.db`);
+    fs.copyFileSync(source, tmp);
+    const target = current.filePath;
+    current.close();
+    db = null;
+    try {
+      replaceDatabaseFile(tmp, target);
+    } finally {
+      fs.rm(tmp, { force: true }, () => {});
+      getDb(); // إعادة فتح القاعدة (المستعادة، أو الحالية إن فشل النسخ)
+    }
+    setTimeout(() => mainWindow?.webContents.reload(), 300);
+    return { restored: true, safetyBackup: safety };
+  });
+
   ipcMain.handle('app:backupNow', async () => {
     const target = path.join(
       backupDir(),
@@ -193,6 +246,8 @@ app.whenReady().then(async () => {
     return;
   }
   createWindow();
+  // التحديث التلقائي في النسخة المثبّتة فقط (ليس أثناء التطوير)
+  setupAutoUpdater(() => mainWindow, app.isPackaged && !isDev);
   runDailyBackup(getDb(), backupDir()).catch((err) => console.error('Daily backup failed', err));
 });
 

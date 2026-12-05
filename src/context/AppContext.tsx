@@ -31,7 +31,7 @@ import {
   createFiscalYearArchive,
   zeroOutAccountsAndEntities,
 } from '../utils/fiscalYearHelper';
-import { desktopApi, persistItem, saveTextFile, SingleCompanyBundle, StorageKey } from '../utils/storage';
+import { desktopApi, persistBundle, persistItem, saveTextFile, SingleCompanyBundle, StorageKey } from '../utils/storage';
 import {
   computeEmployeeBalance,
   computePartyBalance,
@@ -165,6 +165,7 @@ interface AppContextType {
   exportDatabase: () => void;
   importDatabase: (jsonContent: string) => boolean;
   resetToDemoData: () => void;
+  completeSetup: (bundle: SingleCompanyBundle) => Promise<void>;
 
   // Fiscal Years & System Zeroing
   closeFiscalYear: (params: {
@@ -1297,7 +1298,6 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
 
   const updateSettings = (newSettings: Partial<CompanySettings>) => {
     setSettings((prev) => ({ ...prev, ...newSettings }));
-    addToast('success', 'تم حفظ إعدادات النظام');
   };
 
   const exportDatabase = () => {
@@ -1391,6 +1391,23 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
     setFiscalYears([]);
     setIsLocked(false);
     addToast('info', 'تمت إعادة ضبط البيانات إلى القيم التجريبية الافتراضية');
+  };
+
+  /** إنهاء معالج الإعداد الأول: تطبيق البيانات وحفظها كاملة */
+  const completeSetup = async (b: SingleCompanyBundle) => {
+    await persistBundle(b);
+    setSettings(b.settings);
+    setParties(b.parties);
+    setTreasuries(b.treasuries);
+    setTransfers(b.transfers);
+    setInvoices(b.invoices);
+    setVouchers(b.vouchers);
+    setEmployees(b.employees);
+    setEmployeeTransactions(b.employeeTransactions);
+    setUsers(b.users);
+    setCurrentUser(b.currentUser);
+    setFiscalYears(b.fiscalYears);
+    setIsLocked(false);
   };
 
   // Close Fiscal Year & Open New Fiscal Year
@@ -1591,6 +1608,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
         updateSettings,
         exportDatabase,
         importDatabase,
+        completeSetup,
         resetToDemoData,
         closeFiscalYear,
         deleteFiscalYearArchive,

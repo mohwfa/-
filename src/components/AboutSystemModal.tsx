@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Info,
   X,
@@ -18,8 +18,18 @@ import {
   Sparkles,
   Bell,
   Calendar,
-  Globe,
+  Phone,
+  MessageCircle,
+  Mail,
+  FolderOpen,
+  History,
+  RefreshCw,
+  ShieldAlert,
+  HardDrive,
 } from 'lucide-react';
+import { DEVELOPER } from '../config/developer';
+import { desktopApi, openExternalUrl } from '../utils/storage';
+import { useUpdateStatus } from './UpdateBanner';
 import { TabType } from './Sidebar';
 
 interface AboutSystemModalProps {
@@ -27,6 +37,7 @@ interface AboutSystemModalProps {
   onClose: () => void;
   onNavigateToTab?: (tab: TabType) => void;
   onOpenCompanySettings?: () => void;
+  onOpenBackups?: () => void;
 }
 
 export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
@@ -34,10 +45,39 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
   onClose,
   onNavigateToTab,
   onOpenCompanySettings,
+  onOpenBackups,
 }) => {
-  const [activeSection, setActiveSection] = useState<'howItWorks' | 'tasks' | 'features'>('howItWorks');
+  const [activeSection, setActiveSection] = useState<'app' | 'howItWorks' | 'tasks' | 'features'>('app');
+  const [info, setInfo] = useState<{ version: string; dataFile: string; backupDir: string } | null>(null);
+  const updateStatus = useUpdateStatus();
+
+  useEffect(() => {
+    if (isOpen && desktopApi) desktopApi.getInfo().then(setInfo).catch(() => {});
+  }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const devPhoneDisplay = DEVELOPER.phone ? `+${DEVELOPER.phone}` : '';
+  const updateText = (() => {
+    switch (updateStatus.state) {
+      case 'checking':
+        return 'جارٍ التحقق من وجود تحديث...';
+      case 'none':
+        return 'لديك أحدث إصدار.';
+      case 'available':
+        return `يوجد إصدار جديد (${updateStatus.version})، جارٍ تنزيله...`;
+      case 'downloading':
+        return `جارٍ تنزيل الإصدار ${updateStatus.version}: ${updateStatus.percent}%`;
+      case 'ready':
+        return `الإصدار ${updateStatus.version} جاهز، أعد تشغيل البرنامج لتثبيته.`;
+      case 'error':
+        return 'تعذر التحقق من التحديثات (تأكد من الاتصال بالإنترنت).';
+      case 'unsupported':
+        return 'التحديث التلقائي يعمل في النسخة المثبّتة فقط.';
+      default:
+        return '';
+    }
+  })();
 
   const handleNavigate = (tab: TabType) => {
     if (onNavigateToTab) {
@@ -67,7 +107,7 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-300 mt-1 max-w-xl leading-relaxed">
-                منظومة محاسبية متكاملة ومخصصة لشركة واحدة لإدارة الفواتير الورقية، السندات، الخزائن، حسابات العملاء والموردين والموظفين، مع روابط كشوف الحساب المباشرة.
+                برنامج محاسبي بسيط لسطح المكتب لإدارة الفواتير الورقية والسندات والخزائن وحسابات العملاء والموردين والموظفين، ويعمل على جهازك دون إنترنت.
               </p>
             </div>
           </div>
@@ -83,6 +123,17 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
 
         {/* Navigation Tabs */}
         <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-6 pt-3 flex gap-2 overflow-x-auto shrink-0">
+          <button
+            onClick={() => setActiveSection('app')}
+            className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
+              activeSection === 'app'
+                ? 'bg-white text-emerald-800 border-emerald-600 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900 border-transparent hover:bg-slate-100'
+            }`}
+          >
+            <Info className="w-4 h-4 text-emerald-600" />
+            <span>عن البرنامج والدعم</span>
+          </button>
           <button
             onClick={() => setActiveSection('howItWorks')}
             className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
@@ -122,6 +173,157 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
 
         {/* Scrollable Content Body */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-6 text-slate-700 flex-1 text-xs sm:text-sm">
+          {/* Section 0: App info, developer & support */}
+          {activeSection === 'app' && (
+            <div className="space-y-4 animate-in fade-in duration-150">
+              {(DEVELOPER.name || DEVELOPER.phone) && (
+                <div className="p-4 rounded-2xl border border-emerald-200 bg-gradient-to-l from-emerald-50 to-white flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="flex-1">
+                    <div className="text-[11px] font-bold text-emerald-700">{DEVELOPER.title}</div>
+                    {DEVELOPER.name && <div className="text-base font-black text-slate-900 mt-0.5">{DEVELOPER.name}</div>}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs text-slate-600">
+                      {devPhoneDisplay && (
+                        <span className="flex items-center gap-1">
+                          <Phone className="w-3.5 h-3.5" />
+                          <span dir="ltr" className="font-mono font-bold">{devPhoneDisplay}</span>
+                        </span>
+                      )}
+                      {DEVELOPER.email && (
+                        <span className="flex items-center gap-1">
+                          <Mail className="w-3.5 h-3.5" />
+                          <span dir="ltr">{DEVELOPER.email}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    {DEVELOPER.phone && DEVELOPER.whatsapp && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openExternalUrl(
+                            `https://wa.me/${DEVELOPER.phone}?text=${encodeURIComponent('مرحباً، أحتاج مساعدة بخصوص المنظومة المالية البسيطة')}`
+                          )
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>تواصل عبر واتساب</span>
+                      </button>
+                    )}
+                    {DEVELOPER.email && (
+                      <button
+                        type="button"
+                        onClick={() => openExternalUrl(`mailto:${DEVELOPER.email}`)}
+                        className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Mail className="w-4 h-4" />
+                        <span>بريد</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
+                  <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                    <RefreshCw className="w-4 h-4 text-emerald-600" />
+                    <span>الإصدار والتحديثات</span>
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    الإصدار الحالي: <span className="font-mono font-bold text-slate-900">{info?.version || '—'}</span>
+                  </div>
+                  {updateText && <div className="text-[11px] text-slate-500">{updateText}</div>}
+                  {desktopApi && (
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => desktopApi?.checkForUpdates()}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+                      >
+                        التحقق من التحديثات
+                      </button>
+                      {updateStatus.state === 'ready' && (
+                        <button
+                          type="button"
+                          onClick={() => desktopApi?.installUpdate()}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                        >
+                          إعادة التشغيل والتحديث
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
+                  <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                    <HardDrive className="w-4 h-4 text-emerald-600" />
+                    <span>البيانات والنسخ الاحتياطية</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    تُحفظ البيانات على هذا الجهاز فقط، مع نسخة احتياطية تلقائية كل يوم (آخر 30 نسخة).
+                  </p>
+                  {info && (
+                    <div className="text-[10px] font-mono text-slate-500 break-all" dir="ltr" style={{ textAlign: 'right' }}>
+                      {info.dataFile}
+                    </div>
+                  )}
+                  {desktopApi && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {onOpenBackups && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenBackups();
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                          <span>النسخ والاستعادة</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => desktopApi?.openBackupFolder()}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5" />
+                        <span>فتح مجلد النسخ</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/70 flex items-start gap-3">
+                <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <h5 className="font-bold text-amber-950 text-xs">تثبيت البرنامج على جهاز جديد: تحذير ويندوز</h5>
+                  <p className="text-xs text-amber-900 mt-1 leading-relaxed">
+                    عند تشغيل ملف التثبيت قد تظهر نافذة زرقاء بعنوان <strong>«Windows protected your PC»</strong>. هذا تنبيه
+                    عام يظهر للبرامج غير الموقّعة رقمياً، ولا يعني وجود خطر. لتجاوزه:
+                  </p>
+                  <ol className="text-xs text-amber-900 mt-1.5 space-y-0.5 list-decimal pr-5">
+                    <li>
+                      اضغط على <strong>More info</strong> (مزيد من المعلومات).
+                    </li>
+                    <li>
+                      اضغط على زر <strong>Run anyway</strong> (تشغيل على أي حال).
+                    </li>
+                    <li>أكمل خطوات التثبيت بشكل طبيعي.</li>
+                  </ol>
+                  <p className="text-[11px] text-amber-800 mt-1.5">
+                    إذا ظهرت رسالة من برنامج الحماية (مثل Microsoft Defender)، اختر «السماح» أو «Allow». حمّل البرنامج دائماً من
+                    المصدر الرسمي فقط.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Section 1: How the System Works */}
           {activeSection === 'howItWorks' && (
             <div className="space-y-6 animate-in fade-in duration-150">
@@ -180,10 +382,10 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
                     <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white font-black text-xs flex items-center justify-center shrink-0">
                       4
                     </span>
-                    <h5 className="font-black text-slate-900 text-sm">كشوفات الحساب والروابط المباشرة للعملاء</h5>
+                    <h5 className="font-black text-slate-900 text-sm">كشوفات الحساب وإرسالها للعملاء</h5>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed pr-9">
-                    لكل عميل أو مورد أو حساب عام سجل تاريخي بالحركات مع رصيد مستمر (دائن/مدين)، وخيار العرض كشبكة أو قائمة، وإمكانية مشاركة <strong>رابط كشف حساب مباشر</strong> يتابعه العميل في أي وقت دون تسجيل دخول.
+                    لكل عميل أو مورد أو حساب عام سجل تاريخي بالحركات مع رصيد مستمر (دائن/مدين)، وخيار العرض كشبكة أو قائمة، وإمكانية حفظ <strong>كشف الحساب كملف PDF</strong> وإرساله للعميل عبر واتساب.
                   </p>
                 </div>
 
@@ -371,7 +573,7 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
                   <div className="space-y-1">
                     <span className="font-bold text-slate-900 block text-xs">النسخ الاحتياطي وحماية البيانات محلياً</span>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      تصدير قاعدة البيانات بالكامل كملف JSON بنقرة واحدة، واستعادتها في أي وقت، والعمل الكامل محلياً دون الحاجة لاتصال بالإنترنت.
+                      قاعدة بيانات محلية على الجهاز مع نسخة احتياطية تلقائية يومية، واستعادة أي نسخة سابقة من داخل البرنامج، وتصدير ملف JSON كامل. يعمل البرنامج دون الحاجة لاتصال بالإنترنت.
                     </p>
                   </div>
                 </div>
@@ -405,7 +607,7 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
                     <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                       • حجب عمولة ونسبة الموظف وأي عبارات داخلية من الفاتورة المطبوعة.<br />
                       • عرض <strong>الاسم الفعلي للمحاسب أو المستخدم المسجل بالنظام</strong> أسفل «المحاسب المسؤول / الإدارة» بدلاً من أي تسمية عامة، مع تذييل نظيف بدون خانات زائدة.<br />
-                      • إمكانية إدراج <strong>جدول الأصناف</strong> بـ 5 أعمدة (م، الصنف، الكمية، سعر الوحدة، السعر الإجمالي) مع حساب الإجمالي تلقائياً.
+                      • <strong>جدول الأصناف اختياري</strong>: يظهر في الفاتورة المطبوعة فقط إذا أُدخلت أصناف، وبالصفوف المعبّأة فقط.
                     </p>
                   </div>
                 </div>
@@ -441,11 +643,11 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
                 </div>
 
                 <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 flex items-start gap-3">
-                  <Globe className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                  <Printer className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
                   <div>
-                    <h5 className="font-bold text-emerald-950 text-xs">رابط كشف الحساب المباشر للعميل والمورد (Live Statement Portal)</h5>
+                    <h5 className="font-bold text-emerald-950 text-xs">مطبوعات بهوية مؤسستك</h5>
                     <p className="text-xs text-emerald-900 mt-1 leading-relaxed">
-                      إمكانية إرسال رابط آمن ومباشر للعميل أو المورد (عبر واتساب أو نسخ الرابط) لتمكينه من الاطلاع على كشف حسابه ورصيده المتبقي ومعاملاته بشكل حي ومحدث في أي لحظة دون الحاجة لتسجيل دخول.
+                      اختيار لون الهوية وشكل الترويسة والشعار، وكتابة المبلغ بالحروف، وجملة ختامية للفاتورة (مثل شروط السداد أو بيانات التحويل المصرفي)، وحفظ أي مستند كملف PDF.
                     </p>
                   </div>
                 </div>
@@ -524,7 +726,8 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
         {/* Modal Bottom Actions */}
         <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
           <div className="text-[11px] text-slate-500 font-medium">
-            المنظومة المالية البسيطة • سهولة في الإدخال ودقة في الحسابات
+            المنظومة المالية البسيطة{info?.version ? ` • الإصدار ${info.version}` : ''}
+            {DEVELOPER.name ? ` • تطوير: ${DEVELOPER.name}` : ''}
           </div>
           <button
             onClick={onClose}

@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FinanceDatabase, runDailyBackup } from './db';
+import { FinanceDatabase, isValidBackupFile, listBackups, replaceDatabaseFile, runDailyBackup } from './db';
 
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-db-'));
 
@@ -78,4 +78,26 @@ test('data persists on disk and daily backup creates one copy per day', async ()
   const fromBackup = new FinanceDatabase(first!);
   assert.deepStrictEqual(fromBackup.loadAll().parties, [{ id: 'p1', name: 'عميل' }]);
   fromBackup.close();
+});
+
+test('backups are listed newest first and validated before restore', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-restore-'));
+  const live = new FinanceDatabase(path.join(dir, 'data', 'finance.db'));
+  live.saveKv('settings', { companyName: 'قبل' });
+  await live.backupTo(path.join(dir, 'backups', 'finance-manual-1.db'));
+  live.saveKv('settings', { companyName: 'بعد' });
+  fs.writeFileSync(path.join(dir, 'backups', 'finance-bad.db'), 'not a database');
+
+  const list = listBackups(path.join(dir, 'backups'));
+  assert.ok(list.some((b) => b.name === 'finance-manual-1.db' && b.kind === 'manual'));
+  assert.strictEqual(isValidBackupFile(path.join(dir, 'backups', 'finance-manual-1.db')), true);
+  assert.strictEqual(isValidBackupFile(path.join(dir, 'backups', 'finance-bad.db')), false);
+
+  const target = live.filePath;
+  live.close();
+  replaceDatabaseFile(path.join(dir, 'backups', 'finance-manual-1.db'), target);
+  const reopened = new FinanceDatabase(target);
+  assert.deepStrictEqual((reopened.loadAll() as Record<string, unknown>).settings, { companyName: 'قبل' });
+  reopened.close();
+  fs.rmSync(dir, { recursive: true, force: true });
 });

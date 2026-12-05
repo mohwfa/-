@@ -38,6 +38,29 @@ export interface DesktopApi {
   getInfo: () => Promise<{ version: string; dataFile: string; backupDir: string }>;
   openBackupFolder: () => Promise<string>;
   backupNow: () => Promise<string>;
+  listBackups: () => Promise<BackupInfo[]>;
+  checkForUpdates: () => Promise<UpdateStatus>;
+  getUpdateStatus: () => Promise<UpdateStatus>;
+  installUpdate: () => Promise<void>;
+  onUpdateStatus: (cb: (status: UpdateStatus) => void) => () => void;
+  restoreBackup: (fileName: string | null) => Promise<{ restored: boolean; error?: string; safetyBackup?: string }>;
+}
+
+export type UpdateStatus =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'none'; version: string }
+  | { state: 'available'; version: string }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'error'; message: string }
+  | { state: 'unsupported' };
+
+export interface BackupInfo {
+  name: string;
+  size: number;
+  modifiedAt: string;
+  kind: 'daily' | 'manual' | 'safety';
 }
 
 declare global {
@@ -99,7 +122,84 @@ function readLocal(key: string): unknown {
  * - يعيد ربط المستخدم الحالي بنسخته في قائمة المستخدمين (لتطبيق آخر صلاحيات).
  * - يقفل البرنامج عند بدء التشغيل إذا كان للمستخدم كلمة مرور.
  */
+/** تثبيت جديد: لا توجد أي بيانات محفوظة */
+export function isFreshInstall(raw: Record<string, unknown>): boolean {
+  return [...COLLECTION_KEYS, ...KV_KEYS].every((k) => raw[k] === null || raw[k] === undefined);
+}
+
+const today = () => new Date().toISOString().substring(0, 10);
+
+/** حزمة بداية نظيفة لمؤسسة جديدة: حساب نقدي + خزينة رئيسية + مدير بلا كلمة مرور */
+export function createFreshBundle(): SingleCompanyBundle {
+  const admin: User = {
+    ...initialUsers[0],
+    fullName: 'مدير النظام',
+    password: '',
+    createdAt: today(),
+  };
+  const settings: CompanySettings = {
+    ...initialCompanySettings,
+    companyName: '',
+    phone: '',
+    address: '',
+    headerNote: '',
+    commercialRegister: '',
+    taxNumber: '',
+    email: '',
+    logoUrl: undefined,
+    currentFiscalYear: String(new Date().getFullYear()),
+    setupCompleted: false,
+  };
+  return {
+    settings,
+    parties: [
+      {
+        id: 'party_cash',
+        name: 'حساب نقدي (زبون عابر / مشتريات نقدية)',
+        type: 'both',
+        phone: '-',
+        address: 'نقدي',
+        openingBalance: 0,
+        openingBalanceType: 'debit',
+        isSystem: true,
+        createdAt: today(),
+      },
+    ],
+    treasuries: [
+      { id: 'treasury_main_cash', name: 'الخزينة الرئيسية', type: 'cash', openingBalance: 0, createdAt: today() },
+    ],
+    transfers: [],
+    invoices: [],
+    vouchers: [],
+    employees: [],
+    employeeTransactions: [],
+    users: [admin],
+    currentUser: admin,
+    isLocked: false,
+    fiscalYears: [],
+  };
+}
+
+/** البيانات التجريبية (للعرض والتجربة) */
+export function createDemoBundle(): SingleCompanyBundle {
+  return {
+    settings: { ...initialCompanySettings, setupCompleted: true },
+    parties: initialParties,
+    treasuries: initialTreasuries,
+    transfers: [],
+    invoices: initialInvoices,
+    vouchers: initialVouchers,
+    employees: initialEmployees,
+    employeeTransactions: initialEmployeeTransactions,
+    users: initialUsers,
+    currentUser: initialUsers[0],
+    isLocked: false,
+    fiscalYears: [],
+  };
+}
+
 export function buildBundle(raw: Record<string, unknown>, options: { lockOnStart?: boolean } = {}): SingleCompanyBundle {
+  if (isFreshInstall(raw)) return createFreshBundle();
   const pick = <T,>(key: string, fallback: T): T => {
     const v = raw[key];
     return v === null || v === undefined ? fallback : (v as T);
@@ -139,6 +239,25 @@ export async function loadBundle(): Promise<SingleCompanyBundle> {
   const raw: Record<string, unknown> = {};
   for (const k of [...COLLECTION_KEYS, ...KV_KEYS]) raw[k] = readLocal(k);
   return buildBundle(raw);
+}
+
+/** حفظ الحزمة كاملة (بعد معالج الإعداد أو استعادة البيانات) */
+export async function persistBundle(b: SingleCompanyBundle): Promise<void> {
+  const entries: Array<[StorageKey, unknown]> = [
+    ['settings', b.settings],
+    ['parties', b.parties],
+    ['treasuries', b.treasuries],
+    ['transfers', b.transfers],
+    ['invoices', b.invoices],
+    ['vouchers', b.vouchers],
+    ['employees', b.employees],
+    ['emp_tx', b.employeeTransactions],
+    ['users', b.users],
+    ['currentUser', b.currentUser],
+    ['isLocked', b.isLocked],
+    ['fiscal_years', b.fiscalYears],
+  ];
+  for (const [k, v] of entries) await persistItem(k, v);
 }
 
 /** حفظ قيمة واحدة. يعيد Promise يُرفض عند فشل الحفظ ليتمكن التطبيق من تنبيه المستخدم. */

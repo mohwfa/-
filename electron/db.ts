@@ -172,6 +172,57 @@ export class FinanceDatabase {
   }
 }
 
+export interface BackupInfo {
+  name: string;
+  size: number;
+  modifiedAt: string;
+  kind: 'daily' | 'manual' | 'safety';
+}
+
+/** قائمة ملفات النسخ الاحتياطية (الأحدث أولاً) */
+export function listBackups(backupDir: string): BackupInfo[] {
+  if (!fs.existsSync(backupDir)) return [];
+  return fs
+    .readdirSync(backupDir)
+    .filter((f) => /^finance-.*\.db$/.test(f))
+    .map((name) => {
+      const st = fs.statSync(path.join(backupDir, name));
+      const kind: BackupInfo['kind'] = name.startsWith('finance-manual-')
+        ? 'manual'
+        : name.startsWith('finance-before-restore-')
+          ? 'safety'
+          : 'daily';
+      return { name, size: st.size, modifiedAt: st.mtime.toISOString(), kind };
+    })
+    .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+}
+
+/** التحقق أن الملف قاعدة بيانات صالحة لهذا البرنامج قبل استعادتها */
+export function isValidBackupFile(file: string): boolean {
+  try {
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const rows = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('records','kv')")
+        .all() as Array<{ name: string }>;
+      return rows.length === 2;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * استبدال ملف القاعدة الحالي بنسخة احتياطية.
+ * يجب إغلاق القاعدة الحالية قبل الاستدعاء.
+ */
+export function replaceDatabaseFile(source: string, target: string) {
+  for (const ext of ['-wal', '-shm']) fs.rmSync(target + ext, { force: true });
+  fs.copyFileSync(source, target);
+}
+
 /**
  * نسخ احتياطي تلقائي يومي: ينشئ نسخة واحدة في اليوم ويحتفظ بآخر `keep` نسخة.
  */

@@ -235,6 +235,12 @@ export interface CompanySettings {
 
   // تخصيص الشاشة الرئيسية
   dashboardWidgets?: Partial<Record<DashboardWidgetKey, boolean>>;
+
+  // false عند أول تشغيل حتى يكتمل معالج الإعداد (غير موجود في النسخ السابقة = مكتمل)
+  setupCompleted?: boolean;
+
+  // تطبيق لون الهوية على واجهة البرنامج أيضاً (افتراضياً نعم)
+  applyBrandToUi?: boolean;
 }
 
 export type DocHeaderStyle = 'line' | 'band' | 'centered';

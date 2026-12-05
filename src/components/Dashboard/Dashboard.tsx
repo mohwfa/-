@@ -237,7 +237,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               {settings.companyName || 'المنظومة المالية البسيطة'}
             </h2>
             <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 max-w-xl leading-relaxed">
-              تتبع فوري لمبيعات ومشتريات ومصروفات المتجر، ضبط السيولة النقدية، احتساب نسب الموظفين وكشوفات الحساب.
+              متابعة المبيعات والمشتريات والمصروفات، والسيولة في الخزائن والمصارف، وأرصدة العملاء والموردين.
             </p>
           </div>
 

@@ -1,6 +1,7 @@
 import type { SettingsTab } from './CompanySettingsModal';
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { desktopApi } from '../utils/storage';
 import {
   PlusCircle,
   FileText,
@@ -21,6 +22,7 @@ import {
   Calendar,
   AlertTriangle,
   FileSpreadsheet,
+  History,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -29,6 +31,7 @@ interface HeaderProps {
   onNavigateToEmployees?: () => void;
   onNavigateToUsers: () => void;
   onOpenCompanySettings: (tab?: SettingsTab) => void;
+  onOpenBackups?: () => void;
   onOpenAbout: () => void;
 }
 
@@ -37,6 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenNewVoucher,
   onNavigateToUsers,
   onOpenCompanySettings,
+  onOpenBackups,
   onOpenAbout,
 }) => {
   const {
@@ -229,7 +233,7 @@ export const Header: React.FC<HeaderProps> = ({
                       </div>
                       <div>
                         <div className="text-xs font-bold text-slate-800 group-hover:text-emerald-900">
-                          تنسيق مستندات الطباعة يدوياً
+                          الطباعة والهوية
                         </div>
                         <div className="text-[10px] text-slate-500">
                           حجم الشعار، مقاسات A4/A5، الخطوط، والتوقيعات
@@ -417,6 +421,19 @@ export const Header: React.FC<HeaderProps> = ({
                       <Download className="w-3.5 h-3.5 text-emerald-600" />
                       <span>تصدير نسخة احتياطية (JSON)</span>
                     </button>
+
+                    {desktopApi && onOpenBackups && (
+                      <button
+                        onClick={() => {
+                          onOpenBackups();
+                          setSettingsMenuOpen(false);
+                        }}
+                        className="w-full text-right px-2.5 py-1.5 rounded-lg font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 text-xs cursor-pointer"
+                      >
+                        <History className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>النسخ الاحتياطية اليومية والاستعادة</span>
+                      </button>
+                    )}
 
                     <button
                       onClick={() => {
