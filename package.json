@@ -1,5 +1,5 @@
 {
-  "name": "simple-finance-desktop",
+  "name": "sanad",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -37,14 +37,14 @@
     "vite": "^8.3.0",
     "wait-on": "^9.5.1"
   },
-  "productName": "المنظومة المالية البسيطة",
+  "productName": "سند",
   "description": "منظومة محاسبية بسيطة لسطح المكتب",
   "author": "mohwfa",
   "main": "dist-electron/main.cjs",
   "build": {
-    "appId": "com.mohwfa.simplefinance",
-    "productName": "المنظومة المالية البسيطة",
-    "executableName": "SimpleFinance",
+    "appId": "com.mohwfa.sanad",
+    "productName": "سند",
+    "executableName": "Sanad",
     "directories": {
       "output": "release",
       "buildResources": "resources"
@@ -72,8 +72,8 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "المنظومة المالية",
-      "artifactName": "SimpleFinance-Setup-${version}.${ext}"
+      "shortcutName": "سند",
+      "artifactName": "Sanad-Setup-${version}.${ext}"
     },
     "publish": [
       {

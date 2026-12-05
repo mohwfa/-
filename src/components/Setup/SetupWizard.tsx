@@ -3,9 +3,10 @@
  * يتيح البدء بمؤسسة جديدة نظيفة، أو تحميل بيانات تجريبية للتجربة والعرض.
  */
 import React, { useRef, useState } from 'react';
-import { Building2, Check, ChevronLeft, ChevronRight, ImagePlus, PlayCircle, Sparkles, Trash2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ImagePlus, PlayCircle, Sparkles, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { createDemoBundle, createFreshBundle } from '../../utils/storage';
+import appIcon from '../../assets/sanad-icon.svg';
 import { BRAND_PRESETS, DEFAULT_BRAND_COLOR } from '../Print/DocumentParts';
 
 const CURRENCIES = [
@@ -121,12 +122,10 @@ export const SetupWizard: React.FC = () => {
       <div className="w-full max-w-2xl bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
         <div className="p-6 bg-gradient-to-l from-emerald-800 to-teal-700 text-white">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
-              <Building2 className="w-6 h-6" />
-            </div>
+            <img src={appIcon} alt="" className="w-12 h-12 drop-shadow" />
             <div>
-              <h1 className="text-xl font-black">المنظومة المالية البسيطة</h1>
-              <p className="text-xs text-emerald-100 mt-0.5">إعداد البرنامج لأول مرة</p>
+              <h1 className="text-xl font-black">سَنَد</h1>
+              <p className="text-xs text-emerald-100 mt-0.5">سندك في إدارة حساباتك — إعداد البرنامج لأول مرة</p>
             </div>
           </div>
           {step >= 0 && (

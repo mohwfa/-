@@ -16,6 +16,11 @@ import {
 import { setupAutoUpdater } from './updater';
 
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
+
+// مجلد بيانات ثابت بحروف لاتينية: %APPDATA%\\Sanad (ما لم يُحدد مجلد آخر عند التشغيل)
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', path.join(app.getPath('appData'), 'Sanad'));
+}
 let mainWindow: BrowserWindow | null = null;
 let db: FinanceDatabase | null = null;
 
@@ -59,7 +64,7 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 680,
     show: false,
-    title: 'المنظومة المالية البسيطة',
+    title: 'سند',
     icon: path.join(__dirname, '..', 'resources', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {

@@ -234,7 +234,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span className="text-xs text-emerald-200">({todayStr})</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-              {settings.companyName || 'المنظومة المالية البسيطة'}
+              {settings.companyName || 'سَنَد'}
             </h2>
             <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 max-w-xl leading-relaxed">
               متابعة المبيعات والمشتريات والمصروفات، والسيولة في الخزائن والمصارف، وأرصدة العملاء والموردين.

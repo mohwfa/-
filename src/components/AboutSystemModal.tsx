@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Info,
   X,
-  BookOpen,
   CheckCircle2,
   Receipt,
   FileCheck2,
@@ -28,6 +27,7 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { DEVELOPER } from '../config/developer';
+import appIcon from '../assets/sanad-icon.svg';
 import { desktopApi, openExternalUrl } from '../utils/storage';
 import { useUpdateStatus } from './UpdateBanner';
 import { TabType } from './Sidebar';
@@ -94,13 +94,11 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
           <div className="absolute top-0 left-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none -translate-x-1/2 -translate-y-1/2" />
           
           <div className="flex items-center gap-3.5 relative z-10">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-emerald-400 shrink-0 shadow-inner">
-              <BookOpen className="w-6 h-6" />
-            </div>
+            <img src={appIcon} alt="" className="w-12 h-12 shrink-0" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
-                  حول المنظومة المالية البسيطة
+                  حول برنامج سَنَد
                 </h2>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
                   سندات وفواتير وخزائن
@@ -202,7 +200,7 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
                         type="button"
                         onClick={() =>
                           openExternalUrl(
-                            `https://wa.me/${DEVELOPER.phone}?text=${encodeURIComponent('مرحباً، أحتاج مساعدة بخصوص المنظومة المالية البسيطة')}`
+                            `https://wa.me/${DEVELOPER.phone}?text=${encodeURIComponent('مرحباً، أحتاج مساعدة بخصوص برنامج سند')}`
                           )
                         }
                         className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
@@ -726,7 +724,7 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
         {/* Modal Bottom Actions */}
         <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
           <div className="text-[11px] text-slate-500 font-medium">
-            المنظومة المالية البسيطة{info?.version ? ` • الإصدار ${info.version}` : ''}
+            سَنَد — سندك في إدارة حساباتك{info?.version ? ` • الإصدار ${info.version}` : ''}
             {DEVELOPER.name ? ` • تطوير: ${DEVELOPER.name}` : ''}
           </div>
           <button
