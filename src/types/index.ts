@@ -222,7 +222,38 @@ export interface CompanySettings {
 
   // تنبيهات الديون والذمم
   debtGracePeriodDays?: number;                // فترة السماح الافتراضية للديون بالأيام (مثلاً 30 يوماً)
+
+  // هوية المطبوعات
+  brandColor?: string;                         // اللون الأساسي للمطبوعات (مثل #047857)
+  docHeaderStyle?: DocHeaderStyle;             // شكل ترويسة المستندات
+  showAmountInWords?: boolean;                 // كتابة المبلغ بالحروف (التفقيط)
+  currencyName?: string;                       // اسم العملة بالحروف (دينار ليبي)
+  currencyFractionName?: string;               // اسم الجزء (درهم)
+  currencyFractionUnits?: number;              // عدد الأجزاء في الوحدة (1000 للدينار الليبي)
+  showInvoiceFooterTerms?: boolean;            // إظهار الملاحظة الختامية أسفل الفاتورة
+  statementFooterNote?: string;                // ملاحظة أسفل كشوف الحساب
+
+  // تخصيص الشاشة الرئيسية
+  dashboardWidgets?: Partial<Record<DashboardWidgetKey, boolean>>;
+
+  // false عند أول تشغيل حتى يكتمل معالج الإعداد (غير موجود في النسخ السابقة = مكتمل)
+  setupCompleted?: boolean;
+
+  // تطبيق لون الهوية على واجهة البرنامج أيضاً (افتراضياً نعم)
+  applyBrandToUi?: boolean;
 }
+
+export type DocHeaderStyle = 'line' | 'band' | 'centered';
+
+export type DashboardWidgetKey =
+  | 'welcomeBanner'
+  | 'liquidity'
+  | 'todayCards'
+  | 'overdueDebts'
+  | 'quickInvoice'
+  | 'recentInvoices'
+  | 'recentVouchers';
+
 
 export interface FiscalYearArchive {
   id: string;

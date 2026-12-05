@@ -24,7 +24,12 @@ const getHostStyles = (): string => {
   try {
     const styleElements = document.querySelectorAll('style, link[rel="stylesheet"]');
     styleElements.forEach((el) => {
-      styles += el.outerHTML + '\n';
+      if (el instanceof HTMLLinkElement) {
+        // مسار مطلق حتى يعمل الملف المطبوع/PDF خارج الصفحة الأصلية (الخطوط وملفات CSS)
+        styles += `<link rel="stylesheet" href="${el.href}">\n`;
+      } else {
+        styles += el.outerHTML + '\n';
+      }
     });
   } catch (e) {
     console.warn('Could not extract host styles:', e);
@@ -55,10 +60,6 @@ export const buildPrintableHtml = (
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title} - ${companyName}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  
   ${hostStyles}
 
   <style>
@@ -388,14 +389,59 @@ export const openPrintWindow = (
   return null;
 };
 
+const resolveContentHtml = (elementIdOrHtml: string): string => {
+  const trimmed = (elementIdOrHtml || '').trim();
+  if (trimmed.startsWith('<')) return trimmed;
+  const elem = typeof document !== 'undefined' ? document.getElementById(trimmed) : null;
+  return elem ? elem.innerHTML : trimmed;
+};
+
 /**
- * Downloads document as self-contained HTML file for offline printing or PDF archiving
+ * حفظ المستند كملف PDF (في تطبيق سطح المكتب) عبر نافذة "حفظ باسم".
+ * في المتصفح يتم تنزيله كملف HTML جاهز للطباعة بدلاً من ذلك.
+ */
+export const saveDocumentAsPdf = async (
+  elementIdOrHtml: string,
+  filename: string,
+  options: PrintDocumentOptions = {}
+): Promise<{ saved: boolean; path?: string }> => {
+  const api = typeof window !== 'undefined' ? window.desktopApi : undefined;
+  const contentHtml = resolveContentHtml(elementIdOrHtml);
+  if (!contentHtml.trim()) return { saved: false };
+  if (!api) {
+    downloadHtmlFile(contentHtml, filename, options);
+    return { saved: true };
+  }
+  const fullHtml = buildPrintableHtml(contentHtml, { ...options, autoPrint: false });
+  return api.savePdf(fullHtml, filename.replace(/\.(html|pdf)$/i, ''), options.paperSize || 'A4');
+};
+
+const downloadHtmlFile = (contentHtml: string, filename: string, options: PrintDocumentOptions) => {
+  const fullHtml = buildPrintableHtml(contentHtml, { ...options, autoPrint: false });
+  const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename.endsWith('.html') ? filename : `${filename}.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
+/**
+ * تنزيل المستند: PDF في تطبيق سطح المكتب، و HTML جاهز للطباعة في المتصفح.
+ * (الاسم محفوظ للتوافق مع الشاشات الحالية)
  */
 export const downloadPrintableHtml = (
   elementIdOrHtml: string,
   filename: string,
   options: PrintDocumentOptions = {}
 ) => {
+  if (typeof window !== 'undefined' && window.desktopApi) {
+    saveDocumentAsPdf(elementIdOrHtml, filename, options).catch((err) => console.error('PDF export failed', err));
+    return;
+  }
   let contentHtml = '';
   const trimmed = (elementIdOrHtml || '').trim();
   if (trimmed.startsWith('<')) {

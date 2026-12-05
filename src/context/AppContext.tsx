@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import {
   CompanySettings,
   Employee,
@@ -31,11 +31,16 @@ import {
   createFiscalYearArchive,
   zeroOutAccountsAndEntities,
 } from '../utils/fiscalYearHelper';
+import { desktopApi, persistBundle, persistItem, saveTextFile, SingleCompanyBundle, StorageKey } from '../utils/storage';
 import {
-  generatePortalToken,
-  loadSingleCompanyBundle,
-  saveSingleCompanyItem,
-} from '../utils/portalHelper';
+  computeEmployeeBalance,
+  computePartyBalance,
+  computeTreasuryBalance,
+  LedgerData,
+  newId,
+  nextDocumentNumber,
+  splitLedgerByYear,
+} from '../utils/ledger';
 
 export interface ToastMessage {
   id: string;
@@ -74,6 +79,10 @@ interface AppContextType {
   lockSystem: () => void;
   unlockSystem: (password: string) => boolean;
   switchUserWithPassword: (userId: string, password: string) => boolean;
+  /** طلب تبديل المستخدم: يفتح شاشة القفل لإدخال كلمة مرور المستخدم المطلوب */
+  requestUserSwitch: (userId: string) => void;
+  cancelUserSwitch: () => void;
+  pendingSwitchUserId: string | null;
 
   // UI States
   toasts: ToastMessage[];
@@ -125,8 +134,6 @@ interface AppContextType {
   addParty: (party: Omit<Party, 'id' | 'createdAt'>) => Party;
   updateParty: (id: string, party: Partial<Party>) => void;
   deleteParty: (id: string) => void;
-  regeneratePartyPortalToken: (partyId: string) => void;
-  togglePartyPortalActive: (partyId: string) => boolean;
   
   // Employees
   addEmployee: (emp: Omit<Employee, 'id' | 'createdAt'>) => void;
@@ -149,7 +156,6 @@ interface AppContextType {
   addExpenseCategory: (categoryName: string) => void;
 
   // Users & Permissions
-  setCurrentUser: (user: User) => void;
   addUser: (user: Omit<User, 'id' | 'createdAt'>) => void;
   updateUser: (id: string, user: Partial<User>) => void;
   deleteUser: (id: string) => void;
@@ -159,6 +165,7 @@ interface AppContextType {
   exportDatabase: () => void;
   importDatabase: (jsonContent: string) => boolean;
   resetToDemoData: () => void;
+  completeSetup: (bundle: SingleCompanyBundle) => Promise<void>;
 
   // Fiscal Years & System Zeroing
   closeFiscalYear: (params: {
@@ -179,10 +186,26 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'simple_finance_system_v2';
+/**
+ * يحفظ قيمة في التخزين عند تغيرها (دون إعادة حفظ القيمة المحمّلة عند بدء التشغيل).
+ */
+function usePersist(key: StorageKey, value: unknown, onError: (key: string, err: unknown) => void) {
+  const isFirst = useRef(true);
+  useEffect(() => {
+    if (isFirst.current) {
+      isFirst.current = false;
+      return;
+    }
+    persistItem(key, value).catch((err) => onError(key, err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, value]);
+}
 
-export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [bundle] = useState(() => loadSingleCompanyBundle());
+export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleCompanyBundle }> = ({
+  children,
+  initialBundle,
+}) => {
+  const bundle = initialBundle;
 
   // Settings
   const [settings, setSettings] = useState<CompanySettings>(bundle.settings);
@@ -223,35 +246,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [fiscalYears, setFiscalYears] = useState<FiscalYearArchive[]>(bundle.fiscalYears);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [pendingSwitchUserId, setPendingSwitchUserId] = useState<string | null>(null);
 
-  // Sync single-company state to LocalStorage
-  useEffect(() => {
-    saveSingleCompanyItem('settings', settings);
-    saveSingleCompanyItem('parties', parties);
-    saveSingleCompanyItem('treasuries', treasuries);
-    saveSingleCompanyItem('transfers', transfers);
-    saveSingleCompanyItem('invoices', invoices);
-    saveSingleCompanyItem('vouchers', vouchers);
-    saveSingleCompanyItem('employees', employees);
-    saveSingleCompanyItem('emp_tx', employeeTransactions);
-    saveSingleCompanyItem('users', users);
-    saveSingleCompanyItem('currentUser', currentUser);
-    saveSingleCompanyItem('isLocked', isLocked);
-    saveSingleCompanyItem('fiscal_years', fiscalYears);
-  }, [
-    settings,
-    parties,
-    treasuries,
-    transfers,
-    invoices,
-    vouchers,
-    employees,
-    employeeTransactions,
-    users,
-    currentUser,
-    isLocked,
-    fiscalYears,
-  ]);
+  // حفظ كل جزء من البيانات عند تغيره فقط
+  const onPersistError = (key: string, err: unknown) => {
+    console.error(`Failed to save ${key}`, err);
+    addToast('error', 'تعذر حفظ البيانات!', `حدث خطأ أثناء حفظ (${key}). لا تغلق البرنامج وحاول مرة أخرى.`);
+  };
+  usePersist('settings', settings, onPersistError);
+  usePersist('parties', parties, onPersistError);
+  usePersist('treasuries', treasuries, onPersistError);
+  usePersist('transfers', transfers, onPersistError);
+  usePersist('invoices', invoices, onPersistError);
+  usePersist('vouchers', vouchers, onPersistError);
+  usePersist('employees', employees, onPersistError);
+  usePersist('emp_tx', employeeTransactions, onPersistError);
+  usePersist('users', users, onPersistError);
+  usePersist('currentUser', currentUser, onPersistError);
+  usePersist('isLocked', isLocked, onPersistError);
+  usePersist('fiscal_years', fiscalYears, onPersistError);
+
+  const ledger: LedgerData = { invoices, vouchers, transfers, employeeTransactions };
 
   const addToast = (type: ToastMessage['type'], title: string, message?: string) => {
     const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
@@ -267,6 +282,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Lock and Unlock logic
   const lockSystem = () => {
+    setPendingSwitchUserId(null);
     setIsLocked(true);
     addToast('info', 'تم قفل النظام', 'أدخل كلمة المرور لإعادة الفتح');
   };
@@ -287,10 +303,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       addToast('error', 'المستخدم غير موجود');
       return false;
     }
+    if (targetUser.isActive === false) {
+      addToast('error', 'هذا المستخدم موقوف ولا يمكنه الدخول');
+      return false;
+    }
 
     if (!targetUser.password || targetUser.password === password) {
       setCurrentUser(targetUser);
       setIsLocked(false);
+      setPendingSwitchUserId(null);
       addToast('success', `تم تسجيل الدخول بنجاح`, `مرحباً، ${targetUser.fullName}`);
       return true;
     }
@@ -299,56 +320,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return false;
   };
 
-  // Calculations: Treasury Balance
-  const getTreasuryBalance = (treasuryId: string): number => {
-    const target = treasuries.find((t) => t.id === treasuryId);
-    if (!target) return 0;
-
-    let balance = Number(target.openingBalance) || 0;
-
-    // Invoices paid directly through this treasury
-    invoices.forEach((inv) => {
-      if (inv.treasuryId === treasuryId && inv.paidAmount > 0) {
-        if (inv.type === 'sale') {
-          balance += Number(inv.paidAmount); // وارد
-        } else if (inv.type === 'purchase' || inv.type === 'expense') {
-          balance -= Number(inv.paidAmount); // صادر
-        }
-      }
-    });
-
-    // Vouchers (سندات القبض والصرف)
-    vouchers.forEach((v) => {
-      if (v.treasuryId === treasuryId) {
-        if (v.type === 'receipt') {
-          balance += Number(v.amount); // قبض = وارد للخزينة
-        } else if (v.type === 'payment') {
-          balance -= Number(v.amount); // صرف = صادر من الخزينة
-        }
-      }
-    });
-
-    // Employee Direct Cash Payouts / Advances that weren't recorded as vouchers
-    employeeTransactions.forEach((tx) => {
-      if (tx.treasuryId === treasuryId && !tx.voucherId) {
-        if (tx.type === 'advance' || tx.type === 'payout') {
-          balance -= Number(tx.amount); // صادر
-        }
-      }
-    });
-
-    // Internal Transfers
-    transfers.forEach((tr) => {
-      if (tr.toTreasuryId === treasuryId) {
-        balance += Number(tr.amount);
-      }
-      if (tr.fromTreasuryId === treasuryId) {
-        balance -= Number(tr.amount);
-      }
-    });
-
-    return balance;
+  const requestUserSwitch = (userId: string) => {
+    if (userId === currentUser.id) return;
+    setPendingSwitchUserId(userId);
+    setIsLocked(true);
   };
+
+  const cancelUserSwitch = () => {
+    if (!pendingSwitchUserId) return;
+    setPendingSwitchUserId(null);
+    setIsLocked(false);
+  };
+
+  // Calculations: Treasury Balance
+  const getTreasuryBalance = (treasuryId: string): number =>
+    computeTreasuryBalance(treasuries.find((t) => t.id === treasuryId), ledger);
 
   const getTotalLiquidity = () => {
     let total = 0;
@@ -369,62 +355,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   // Calculations: Party Balance
-  const getPartyBalance = (partyId: string) => {
-    const party = parties.find((p) => p.id === partyId);
-    if (!party) return { debit: 0, credit: 0, net: 0, status: 'balanced' as const };
-
-    let debit = 0; // مدين (عليه للمنشأة)
-    let credit = 0; // دائن (له على المنشأة)
-
-    // الرصيد الافتتاحي
-    if (party.openingBalance > 0) {
-      if (party.openingBalanceType === 'debit') {
-        debit += Number(party.openingBalance);
-      } else {
-        credit += Number(party.openingBalance);
-      }
-    }
-
-    // الفواتير
-    invoices.forEach((inv) => {
-      if (inv.partyId === partyId) {
-        if (inv.type === 'sale') {
-          debit += Number(inv.totalAmount);
-          if (inv.paidAmount > 0) {
-            credit += Number(inv.paidAmount);
-          }
-        } else if (inv.type === 'purchase') {
-          credit += Number(inv.totalAmount);
-          if (inv.paidAmount > 0) {
-            debit += Number(inv.paidAmount);
-          }
-        } else if (inv.type === 'expense') {
-          credit += Number(inv.totalAmount);
-          if (inv.paidAmount > 0) {
-            debit += Number(inv.paidAmount);
-          }
-        }
-      }
-    });
-
-    // السندات
-    vouchers.forEach((v) => {
-      if (v.partyId === partyId) {
-        if (v.type === 'receipt') {
-          credit += Number(v.amount);
-        } else if (v.type === 'payment') {
-          debit += Number(v.amount);
-        }
-      }
-    });
-
-    const net = debit - credit;
-    let status: 'debit' | 'credit' | 'balanced' = 'balanced';
-    if (net > 0.001) status = 'debit';
-    else if (net < -0.001) status = 'credit';
-
-    return { debit, credit, net, status };
-  };
+  const getPartyBalance = (partyId: string) =>
+    computePartyBalance(parties.find((p) => p.id === partyId), ledger);
 
   const getPartyStatement = (partyId: string): StatementItem[] => {
     const party = parties.find((p) => p.id === partyId);
@@ -450,7 +382,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         description: 'رصيد افتتاحي مسجل في بطاقة الحساب',
         debit: party.openingBalanceType === 'debit' ? party.openingBalance : 0,
         credit: party.openingBalanceType === 'credit' ? party.openingBalance : 0,
-        timestamp: new Date(party.createdAt || '2026-01-01').getTime(),
+        // الرصيد الافتتاحي يظهر دائماً أول الكشف حتى لو أُدخلت فواتير بتاريخ أقدم من إنشاء البطاقة
+        timestamp: Number.MIN_SAFE_INTEGER,
       });
     }
 
@@ -590,16 +523,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       timestamp: number;
     }> = [];
 
-    if (treasury.openingBalance > 0) {
+    const opening = Number(treasury.openingBalance) || 0;
+    if (opening !== 0) {
+      // قد يكون الرصيد الافتتاحي سالباً (خزينة مكشوفة مرحّلة من سنة سابقة)
       items.push({
         id: 'opening',
         date: treasury.createdAt || '2026-01-01',
         type: 'رصيد افتتاحي',
         refNumber: '-',
         description: 'رصيد بداية المدة للخزينة/المصرف',
-        incoming: treasury.openingBalance,
-        outgoing: 0,
-        timestamp: new Date(treasury.createdAt || '2026-01-01').getTime(),
+        incoming: opening > 0 ? opening : 0,
+        outgoing: opening < 0 ? -opening : 0,
+        timestamp: Number.MIN_SAFE_INTEGER,
       });
     }
 
@@ -722,51 +657,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   // Calculations: Employee Balance (الترصيد الدقيق للموظف مثل بطاقة العميل والمورد)
-  const getEmployeeBalance = (employeeId: string) => {
-    const emp = employees.find((e) => e.id === employeeId);
-    if (!emp) return { entitlements: 0, paidAndDeducted: 0, net: 0, status: 'balanced' as const };
-
-    let entitlements = 0; // دائن - مستحق للموظف على المنشأة (رواتب مثبتة + عمولات + مكافآت)
-    let paidAndDeducted = 0; // مدين - ما تم صرفه له أو خصمه أو سلف
-
-    // Opening balance
-    if (emp.openingBalance && emp.openingBalance > 0) {
-      if (emp.openingBalanceType === 'credit') {
-        entitlements += Number(emp.openingBalance);
-      } else {
-        paidAndDeducted += Number(emp.openingBalance);
-      }
-    }
-
-    // All employee transactions
-    const txs = employeeTransactions.filter((tx) => tx.employeeId === employeeId);
-    txs.forEach((tx) => {
-      const amt = Number(tx.amount) || 0;
-      if (tx.type === 'salary' || tx.type === 'commission' || tx.type === 'bonus') {
-        entitlements += amt;
-      } else if (tx.type === 'advance' || tx.type === 'deduction' || tx.type === 'payout') {
-        paidAndDeducted += amt;
-      }
-    });
-
-    // Also check payment vouchers specifically issued to this employee
-    vouchers.forEach((v) => {
-      if (v.employeeId === employeeId && v.type === 'payment') {
-        // If this voucher is not already tracked in employeeTransactions with voucherId
-        const alreadyTracked = txs.some((tx) => tx.voucherId === v.id);
-        if (!alreadyTracked) {
-          paidAndDeducted += Number(v.amount);
-        }
-      }
-    });
-
-    const net = entitlements - paidAndDeducted;
-    let status: 'credit' | 'debit' | 'balanced' = 'balanced';
-    if (net > 0.001) status = 'credit'; // له رصيد
-    else if (net < -0.001) status = 'debit'; // عليه سلف
-
-    return { entitlements, paidAndDeducted, net, status };
-  };
+  const getEmployeeBalance = (employeeId: string) =>
+    computeEmployeeBalance(employees.find((e) => e.id === employeeId), ledger);
 
   const getEmployeeStatement = (employeeId: string, filterMonth?: string) => {
     const emp = employees.find((e) => e.id === employeeId);
@@ -818,15 +710,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
     }
 
-    const netDue =
-      (totalSalariesAccrued || (!filterMonth ? baseSalary : 0)) +
-      totalCommissions +
-      totalBonuses +
-      openingCredit -
-      totalDeductions -
-      totalAdvances -
-      totalPayouts -
-      openingDebit;
+    // بدون فلتر شهر: الصافي هو نفس رصيد الموظف الفعلي (لا يُضاف راتب لم يُثبت استحقاقه)
+    const netDue = !filterMonth
+      ? getEmployeeBalance(employeeId).net
+      : totalSalariesAccrued +
+        totalCommissions +
+        totalBonuses +
+        openingCredit -
+        totalDeductions -
+        totalAdvances -
+        totalPayouts -
+        openingDebit;
 
     return {
       transactions: txs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
@@ -845,10 +739,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Actions: Invoices
   const addInvoice = (invoiceData: Omit<Invoice, 'id' | 'createdAt' | 'createdBy'>) => {
-    const newId = `inv_${Date.now()}`;
+    const invoiceId = newId('inv');
     const newInvoice: Invoice = {
       ...invoiceData,
-      id: newId,
+      id: invoiceId,
       createdBy: currentUser.fullName,
       createdAt: new Date().toISOString(),
     };
@@ -864,14 +758,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       newInvoice.commissionAmount > 0
     ) {
       const newTx: EmployeeTransaction = {
-        id: `etx_${Date.now()}_comm`,
+        id: newId('etx'),
         employeeId: newInvoice.employeeId,
         employeeName: newInvoice.employeeName || '',
         type: 'commission',
         amount: newInvoice.commissionAmount,
         date: newInvoice.date,
         month: newInvoice.commissionMonth || newInvoice.date.substring(0, 7),
-        invoiceId: newId,
+        invoiceId: invoiceId,
         invoiceNumber: newInvoice.invoiceNumber,
         notes: `نسبة ${newInvoice.commissionRate}% من إجمالي فاتورة المبيعات الورقية رقم ${newInvoice.invoiceNumber}`,
         createdBy: currentUser.fullName,
@@ -896,7 +790,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         const filtered = prev.filter((tx) => tx.invoiceId !== id);
         if (updatedData.hasEmployeeCommission && updatedData.employeeId && (updatedData.commissionAmount || 0) > 0) {
           filtered.unshift({
-            id: `etx_${Date.now()}_comm_upd`,
+            id: newId('etx'),
             employeeId: updatedData.employeeId,
             employeeName: updatedData.employeeName || '',
             type: 'commission',
@@ -927,7 +821,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const addVoucher = (voucherData: Omit<Voucher, 'id' | 'createdAt' | 'createdBy'>) => {
     const newVoucher: Voucher = {
       ...voucherData,
-      id: `vouch_${Date.now()}`,
+      id: newId('vouch'),
       createdBy: currentUser.fullName,
       createdAt: new Date().toISOString(),
     };
@@ -937,7 +831,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (newVoucher.partyType === 'employee' && newVoucher.employeeId && newVoucher.type === 'payment') {
       setEmployeeTransactions((prev) => [
         {
-          id: `etx_${Date.now()}_vouch`,
+          id: newId('etx'),
           employeeId: newVoucher.employeeId!,
           employeeName: newVoucher.employeeName || '',
           type: newVoucher.subType === 'advance_payment' ? 'advance' : 'payout',
@@ -964,23 +858,35 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const updateVoucher = (id: string, updatedData: Partial<Voucher>) => {
-    setVouchers((prev) => prev.map((v) => (v.id === id ? { ...v, ...updatedData } : v)));
-    // Synchronize any employee transaction tied to this voucher
-    setEmployeeTransactions((prev) =>
-      prev.map((tx) => {
-        if (tx.voucherId === id) {
-          return {
-            ...tx,
-            amount: updatedData.amount !== undefined ? updatedData.amount : tx.amount,
-            notes: updatedData.notes !== undefined ? updatedData.notes : tx.notes,
-            date: updatedData.date !== undefined ? updatedData.date : tx.date,
-            treasuryId: updatedData.treasuryId !== undefined ? updatedData.treasuryId : tx.treasuryId,
-            paymentMethod: updatedData.paymentMethod !== undefined ? updatedData.paymentMethod : tx.paymentMethod,
-          };
-        }
-        return tx;
-      })
-    );
+    const original = vouchers.find((v) => v.id === id);
+    if (!original) return;
+    const merged: Voucher = { ...original, ...updatedData };
+    setVouchers((prev) => prev.map((v) => (v.id === id ? merged : v)));
+
+    // إعادة مزامنة قيد الموظف المرتبط بالسند: قد يتغير الموظف أو نوع السند أو المستفيد
+    setEmployeeTransactions((prev) => {
+      const existing = prev.find((tx) => tx.voucherId === id);
+      const others = prev.filter((tx) => tx.voucherId !== id);
+      const isEmployeePayment = merged.partyType === 'employee' && !!merged.employeeId && merged.type === 'payment';
+      if (!isEmployeePayment) return others;
+      const synced: EmployeeTransaction = {
+        ...(existing || {}),
+        id: existing?.id || newId('etx'),
+        employeeId: merged.employeeId!,
+        employeeName: merged.employeeName || '',
+        type: existing && merged.subType === undefined ? existing.type : merged.subType === 'advance_payment' ? 'advance' : 'payout',
+        amount: merged.amount,
+        date: merged.date,
+        month: existing?.month && existing.employeeId === merged.employeeId ? existing.month : merged.date.substring(0, 7),
+        voucherId: id,
+        treasuryId: merged.treasuryId,
+        paymentMethod: merged.paymentMethod,
+        notes: merged.notes || existing?.notes || `صرف بسند رقم ${merged.voucherNumber}`,
+        createdBy: existing?.createdBy || currentUser.fullName,
+        createdAt: existing?.createdAt || new Date().toISOString(),
+      };
+      return [synced, ...others];
+    });
     addToast('success', 'تم تعديل السند بنجاح');
   };
 
@@ -994,7 +900,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const addTreasury = (data: Omit<Treasury, 'id' | 'createdAt'>) => {
     const newTreasury: Treasury = {
       ...data,
-      id: `treasury_${Date.now()}`,
+      id: newId('treasury'),
       createdAt: new Date().toISOString().substring(0, 10),
     };
     setTreasuries((prev) => [...prev, newTreasury]);
@@ -1011,9 +917,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       addToast('error', 'لا يمكن حذف كافة الخزائن، يجب الإبقاء على خزينة واحدة على الأقل');
       return;
     }
+    const hasMovements =
+      invoices.some((inv) => inv.treasuryId === id && inv.paidAmount > 0) ||
+      vouchers.some((v) => v.treasuryId === id) ||
+      transfers.some((tr) => tr.fromTreasuryId === id || tr.toTreasuryId === id) ||
+      employeeTransactions.some((tx) => tx.treasuryId === id && !tx.voucherId);
+    if (hasMovements) {
+      addToast('error', 'لا يمكن حذف خزينة عليها حركات', 'حذفها سيُخفي أموالها من الأرصدة. حوّل رصيدها إلى خزينة أخرى واتركها، أو احذف حركاتها أولاً.');
+      return;
+    }
     const currentBal = getTreasuryBalance(id);
     if (Math.abs(currentBal) > 0.01) {
-      addToast('warning', `تنبيه: الخزينة المحذوفة كان بها رصيد (${currentBal.toLocaleString()} ${settings.currency})، يُنصح بتسوية أو تحويل الرصيد`);
+      addToast('error', `لا يمكن حذف خزينة بها رصيد (${currentBal.toLocaleString()} ${settings.currency})`, 'قم بتصفير الرصيد الافتتاحي أو تحويله أولاً.');
+      return;
     }
     setTreasuries((prev) => prev.filter((t) => t.id !== id));
     addToast('info', 'تم حذف الخزينة');
@@ -1048,7 +964,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     const transferDate = date || new Date().toISOString().substring(0, 10);
     const newTransfer: TreasuryTransfer = {
-      id: `tr_${Date.now()}`,
+      id: newId('tr'),
       fromTreasuryId: from.id,
       fromTreasuryName: from.name,
       toTreasuryId: to.id,
@@ -1075,10 +991,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (!treasury) return;
 
     const opDate = date || new Date().toISOString().substring(0, 10);
-    const voucherNumber = `${type === 'deposit' ? 'DEP' : 'WTH'}-${Date.now().toString().slice(-4)}`;
+    const voucherNumber = nextDocumentNumber(type === 'deposit' ? 'DEP' : 'WTH', vouchers.map((v) => v.voucherNumber));
 
     const newVoucher: Voucher = {
-      id: `vouch_${Date.now()}`,
+      id: newId('vouch'),
       voucherNumber,
       type: type === 'deposit' ? 'receipt' : 'payment',
       subType: type === 'deposit' ? 'direct_deposit' : 'direct_withdrawal',
@@ -1104,9 +1020,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const addParty = (data: Omit<Party, 'id' | 'createdAt'>): Party => {
     const newParty: Party = {
       ...data,
-      portalToken: data.portalToken || generatePortalToken(),
-      isPortalActive: data.isPortalActive !== undefined ? data.isPortalActive : true,
-      id: `party_${Date.now()}`,
+      id: newId('party'),
       createdAt: new Date().toISOString().substring(0, 10),
     };
     setParties((prev) => [...prev, newParty]);
@@ -1125,31 +1039,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       addToast('error', 'لا يمكن حذف الحساب النقدي الافتراضي');
       return;
     }
+    const linkedCount =
+      invoices.filter((inv) => inv.partyId === id).length + vouchers.filter((v) => v.partyId === id).length;
+    if (linkedCount > 0) {
+      addToast('error', 'لا يمكن حذف حساب عليه حركات', `هذا الحساب مرتبط بـ ${linkedCount} فاتورة/سند. احذفها أولاً حتى لا يضيع كشف الحساب.`);
+      return;
+    }
+    if (party && Number(party.openingBalance) > 0) {
+      addToast('error', 'لا يمكن حذف حساب له رصيد افتتاحي', 'قم بتصفير الرصيد الافتتاحي أولاً.');
+      return;
+    }
     setParties((prev) => prev.filter((p) => p.id !== id));
     addToast('info', 'تم حذف الحساب');
-  };
-
-  const regeneratePartyPortalToken = (partyId: string) => {
-    const newToken = generatePortalToken();
-    setParties((prev) =>
-      prev.map((p) => (p.id === partyId ? { ...p, portalToken: newToken, isPortalActive: true } : p))
-    );
-  };
-
-  const togglePartyPortalActive = (partyId: string): boolean => {
-    const target = parties.find((p) => p.id === partyId);
-    const nextState = target ? target.isPortalActive === false : true;
-    setParties((prev) =>
-      prev.map((p) => (p.id === partyId ? { ...p, isPortalActive: nextState } : p))
-    );
-    return nextState;
   };
 
   // Actions: Employees
   const addEmployee = (data: Omit<Employee, 'id' | 'createdAt'>) => {
     const newEmp: Employee = {
       ...data,
-      id: `emp_${Date.now()}`,
+      id: newId('emp'),
       status: data.status || 'active',
       createdAt: new Date().toISOString().substring(0, 10),
     };
@@ -1177,6 +1085,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const deleteEmployee = (id: string) => {
+    const hasHistory =
+      employeeTransactions.some((tx) => tx.employeeId === id) ||
+      vouchers.some((v) => v.employeeId === id) ||
+      invoices.some((inv) => inv.employeeId === id);
+    if (hasHistory) {
+      addToast('error', 'لا يمكن حذف موظف له حركات مالية', 'غيّر حالته إلى "موقوف" بدلاً من الحذف للحفاظ على السجلات.');
+      return;
+    }
     setEmployees((prev) => prev.filter((e) => e.id !== id));
     setEmployeeTransactions((prev) => prev.filter((tx) => tx.employeeId !== id));
     addToast('info', 'تم حذف الموظف');
@@ -1187,8 +1103,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     // إذا كانت سلفة أو صرف راتب مع تحديد خزينة: يتم إنشاء سند صرف رسمي مرتبط
     if ((txData.type === 'advance' || txData.type === 'payout') && txData.treasuryId && !linkedVoucherId) {
-      const voucherNum = `PAY-EMP-${Date.now().toString().slice(-4)}`;
-      linkedVoucherId = `vouch_${Date.now()}_emp`;
+      const voucherNum = nextDocumentNumber('PAY-EMP', vouchers.map((v) => v.voucherNumber));
+      linkedVoucherId = newId('vouch');
       const v: Voucher = {
         id: linkedVoucherId,
         voucherNumber: voucherNum,
@@ -1210,7 +1126,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     const newTx: EmployeeTransaction = {
       ...txData,
-      id: `etx_${Date.now()}`,
+      id: newId('etx'),
       voucherId: linkedVoucherId,
       createdBy: currentUser.fullName,
       createdAt: new Date().toISOString(),
@@ -1257,7 +1173,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
 
     const newTx: EmployeeTransaction = {
-      id: `etx_${Date.now()}_salary`,
+      id: newId('etx'),
       employeeId: emp.id,
       employeeName: emp.name,
       type: 'salary',
@@ -1286,8 +1202,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (!emp) return;
 
     const opDate = new Date().toISOString().substring(0, 10);
-    const voucherNumber = `PAY-SAL-${Date.now().toString().slice(-4)}`;
-    const voucherId = `vouch_${Date.now()}`;
+    const voucherNumber = nextDocumentNumber('PAY-SAL', vouchers.map((v) => v.voucherNumber));
+    const voucherId = newId('vouch');
 
     // 1. Create Payment Voucher
     const newVoucher: Voucher = {
@@ -1311,7 +1227,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     // 2. Create Employee Payout Transaction linked to the voucher
     const newTx: EmployeeTransaction = {
-      id: `etx_${Date.now()}_payout`,
+      id: newId('etx'),
       employeeId: emp.id,
       employeeName: emp.name,
       type: 'payout',
@@ -1345,10 +1261,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Actions: Users
   const addUser = (userData: Omit<User, 'id' | 'createdAt'>) => {
+    if (users.some((u) => u.username.trim().toLowerCase() === userData.username.trim().toLowerCase())) {
+      addToast('error', 'اسم المستخدم مستخدم مسبقاً');
+      return;
+    }
     const newUser: User = {
       ...userData,
-      password: userData.password || '123',
-      id: `usr_${Date.now()}`,
+      id: newId('usr'),
       createdAt: new Date().toISOString().substring(0, 10),
     };
     setUsers((prev) => [...prev, newUser]);
@@ -1356,18 +1275,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const updateUser = (id: string, data: Partial<User>) => {
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === id) {
-          const updated = { ...u, ...data };
-          if (currentUser.id === id) {
-            setCurrentUser(updated);
-          }
-          return updated;
-        }
-        return u;
-      })
-    );
+    const target = users.find((u) => u.id === id);
+    if (!target) return;
+    const updated = { ...target, ...data };
+    setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+    if (currentUser.id === id) setCurrentUser(updated);
     addToast('success', 'تم تعديل المستخدم والصلاحيات');
   };
 
@@ -1386,7 +1298,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const updateSettings = (newSettings: Partial<CompanySettings>) => {
     setSettings((prev) => ({ ...prev, ...newSettings }));
-    addToast('success', 'تم حفظ إعدادات النظام');
   };
 
   const exportDatabase = () => {
@@ -1405,41 +1316,63 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       fiscalYears,
     };
 
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupData, null, 2));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute(
-      'download',
-      `نسخة_احتياطية_المنظومة_المالية_${new Date().toISOString().substring(0, 10)}.json`
-    );
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-
-    addToast('success', 'تم تصدير النسخة الاحتياطية بنجاح');
+    saveTextFile(
+      JSON.stringify(backupData, null, 2),
+      `نسخة_احتياطية_المنظومة_المالية_${new Date().toISOString().substring(0, 10)}`,
+      'json'
+    )
+      .then((res) => {
+        if (res.saved) addToast('success', 'تم تصدير النسخة الاحتياطية بنجاح', res.path);
+      })
+      .catch((err) => addToast('error', 'فشل تصدير النسخة الاحتياطية', String(err)));
   };
 
   const importDatabase = (jsonContent: string): boolean => {
     try {
       const data = JSON.parse(jsonContent);
-      if (data.parties && data.treasuries && data.invoices) {
-        if (data.settings) setSettings(data.settings);
-        if (data.parties) setParties(data.parties);
-        if (data.treasuries) setTreasuries(data.treasuries);
-        if (data.transfers) setTransfers(data.transfers);
-        if (data.invoices) setInvoices(data.invoices);
-        if (data.vouchers) setVouchers(data.vouchers);
-        if (data.employees) setEmployees(data.employees);
-        if (data.employeeTransactions) setEmployeeTransactions(data.employeeTransactions);
-        if (data.users) setUsers(data.users);
-        if (data.fiscalYears) setFiscalYears(data.fiscalYears);
-        addToast('success', 'تمت استعادة البيانات بنجاح!');
-        return true;
+      const isArr = (v: unknown) => v === undefined || Array.isArray(v);
+      if (
+        !data ||
+        !Array.isArray(data.parties) ||
+        !Array.isArray(data.treasuries) ||
+        !Array.isArray(data.invoices) ||
+        !isArr(data.vouchers) ||
+        !isArr(data.transfers) ||
+        !isArr(data.employees) ||
+        !isArr(data.employeeTransactions) ||
+        !isArr(data.users) ||
+        !isArr(data.fiscalYears)
+      ) {
+        throw new Error('ملف غير صالح');
       }
-      throw new Error('ملف غير صالح');
+      // نسخة أمان من القاعدة الحالية قبل الاستبدال
+      desktopApi?.backupNow().catch((err) => console.warn('Pre-import backup failed', err));
+
+      if (data.settings) setSettings({ ...initialCompanySettings, ...data.settings });
+      setParties(data.parties);
+      setTreasuries(data.treasuries);
+      setInvoices(data.invoices);
+      setTransfers(data.transfers || []);
+      setVouchers(data.vouchers || []);
+      setEmployees(data.employees || []);
+      setEmployeeTransactions(data.employeeTransactions || []);
+      setFiscalYears(data.fiscalYears || []);
+      if (Array.isArray(data.users) && data.users.length > 0) {
+        setUsers(data.users);
+        // المستخدم الحالي يجب أن يكون من المستخدمين المستوردين وبصلاحياتهم المستوردة
+        const match = data.users.find((u: User) => u.id === currentUser.id);
+        if (match) {
+          setCurrentUser(match);
+        } else {
+          setCurrentUser(data.users[0]);
+          setIsLocked(!!data.users[0].password);
+        }
+      }
+      addToast('success', 'تمت استعادة البيانات بنجاح!');
+      return true;
     } catch (e) {
       console.error(e);
-      addToast('error', 'فشل استيراد الملف', 'تأكد من أن الملف بصيغة JSON صحيحة');
+      addToast('error', 'فشل استيراد الملف', 'تأكد من أن الملف نسخة احتياطية صحيحة من هذا البرنامج');
       return false;
     }
   };
@@ -1455,8 +1388,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setEmployeeTransactions(initialEmployeeTransactions);
     setUsers(initialUsers);
     setCurrentUser(initialUsers[0]);
+    setFiscalYears([]);
     setIsLocked(false);
     addToast('info', 'تمت إعادة ضبط البيانات إلى القيم التجريبية الافتراضية');
+  };
+
+  /** إنهاء معالج الإعداد الأول: تطبيق البيانات وحفظها كاملة */
+  const completeSetup = async (b: SingleCompanyBundle) => {
+    await persistBundle(b);
+    setSettings(b.settings);
+    setParties(b.parties);
+    setTreasuries(b.treasuries);
+    setTransfers(b.transfers);
+    setInvoices(b.invoices);
+    setVouchers(b.vouchers);
+    setEmployees(b.employees);
+    setEmployeeTransactions(b.employeeTransactions);
+    setUsers(b.users);
+    setCurrentUser(b.currentUser);
+    setFiscalYears(b.fiscalYears);
+    setIsLocked(false);
   };
 
   // Close Fiscal Year & Open New Fiscal Year
@@ -1478,49 +1429,50 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
     }
 
-    // 2. Create Immutable Archive Snapshot of the closed year
+    desktopApi?.backupNow().catch((err) => console.warn('Pre-close DB backup failed', err));
+
+    // 2. فصل حركات السنة المُقفلة (وما قبلها) عن الحركات المؤرخة بعدها
+    //    الحركات المؤرخة بعد نهاية السنة تبقى في السنة الجديدة ولا تُحسب في الأرصدة المرحّلة
+    const { closed, remaining } = splitLedgerByYear(ledger, params.yearToClose);
+    const closedPartyBalance = (id: string) => computePartyBalance(parties.find((p) => p.id === id), closed);
+    const closedTreasuryBalance = (id: string) => computeTreasuryBalance(treasuries.find((t) => t.id === id), closed);
+    const closedEmployeeBalance = (id: string) => computeEmployeeBalance(employees.find((e) => e.id === id), closed);
+
     const archive = createFiscalYearArchive({
       year: params.yearToClose,
       closedBy: currentUser.fullName,
       notes: params.notes,
-      invoices,
-      vouchers,
-      transfers,
-      employeeTransactions,
+      invoices: closed.invoices,
+      vouchers: closed.vouchers,
+      transfers: closed.transfers,
+      employeeTransactions: closed.employeeTransactions,
       parties,
       treasuries,
       employees,
-      getPartyBalance,
-      getTreasuryBalance,
-      getEmployeeBalance,
+      getPartyBalance: closedPartyBalance,
+      getTreasuryBalance: closedTreasuryBalance,
+      getEmployeeBalance: closedEmployeeBalance,
     });
 
     // 3. Save to Fiscal Years Archive
     setFiscalYears((prev) => [archive, ...prev.filter((y) => y.year !== params.yearToClose)]);
 
-    // 4. Rollover Parties: Keep all parties and carry forward ending balances as new opening balances
-    if (params.rolloverParties !== false) {
-      const rolledOverParties = rolloverPartyBalances(parties, getPartyBalance);
-      setParties(rolledOverParties);
-    }
+    // 4-6. ترحيل الأرصدة الختامية كأرصدة افتتاحية. عند إلغاء الترحيل تبدأ الأرصدة من الصفر
+    //      (وإلا ستعود الأرصدة الافتتاحية القديمة بعد مسح الحركات وتصبح الأرصدة خاطئة)
+    const zeroed = zeroOutAccountsAndEntities(parties, treasuries, employees);
+    setParties(params.rolloverParties !== false ? rolloverPartyBalances(parties, closedPartyBalance) : zeroed.parties);
+    setTreasuries(
+      params.rolloverTreasuries !== false ? rolloverTreasuryBalances(treasuries, closedTreasuryBalance) : zeroed.treasuries
+    );
+    setEmployees(
+      params.rolloverEmployees !== false ? rolloverEmployeeBalances(employees, closedEmployeeBalance) : zeroed.employees
+    );
 
-    // 5. Rollover Treasuries: Keep all accounts and carry forward actual liquidities as new opening balances
-    if (params.rolloverTreasuries !== false) {
-      const rolledOverTreasuries = rolloverTreasuryBalances(treasuries, getTreasuryBalance);
-      setTreasuries(rolledOverTreasuries);
-    }
-
-    // 6. Rollover Employees: Keep all employees and carry forward their net due as opening balance
-    if (params.rolloverEmployees !== false) {
-      const rolledOverEmployees = rolloverEmployeeBalances(employees, getEmployeeBalance);
-      setEmployees(rolledOverEmployees);
-    }
-
-    // 7. Clear current transactional data for the fresh new fiscal year
-    setInvoices([]);
-    setVouchers([]);
-    setTransfers([]);
-    setEmployeeTransactions([]);
+    // 7. إبقاء الحركات المؤرخة بعد نهاية السنة المُقفلة فقط
+    setInvoices(remaining.invoices);
+    setVouchers(remaining.vouchers);
+    setTransfers(remaining.transfers);
+    setEmployeeTransactions(remaining.employeeTransactions);
 
     // 8. Update Company Settings with new fiscal year
     setSettings((prev) => ({
@@ -1574,8 +1526,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         openingBalance: 0,
         openingBalanceType: 'debit',
         isSystem: true,
-        portalToken: generatePortalToken(),
-        isPortalActive: true,
         createdAt: new Date().toISOString().substring(0, 10),
       };
 
@@ -1616,6 +1566,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         lockSystem,
         unlockSystem,
         switchUserWithPassword,
+        requestUserSwitch,
+        cancelUserSwitch,
+        pendingSwitchUserId,
         toasts,
         addToast,
         removeToast,
@@ -1640,8 +1593,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         addParty,
         updateParty,
         deleteParty,
-        regeneratePartyPortalToken,
-        togglePartyPortalActive,
         addEmployee,
         updateEmployee,
         updateEmployeeStatus,
@@ -1651,13 +1602,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         accrueEmployeeSalary,
         payEmployeeViaVoucher,
         addExpenseCategory,
-        setCurrentUser,
         addUser,
         updateUser,
         deleteUser,
         updateSettings,
         exportDatabase,
         importDatabase,
+        completeSetup,
         resetToDemoData,
         closeFiscalYear,
         deleteFiscalYearArchive,

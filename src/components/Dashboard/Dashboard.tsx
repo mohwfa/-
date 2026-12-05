@@ -25,9 +25,12 @@ import {
   ShieldCheck,
   ChevronRight,
   Search,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { calculateOverdueCustomerDebts } from '../../utils/debtAlertHelper';
 import { PartyStatementModal } from '../Parties/PartyStatementModal';
+
+import type { DashboardWidgetKey } from '../../types';
 
 interface DashboardProps {
   onOpenNewInvoice: (type?: InvoiceType) => void;
@@ -36,6 +39,7 @@ interface DashboardProps {
   onPrintInvoice: (inv: Invoice) => void;
   onPrintVoucher: (v: Voucher) => void;
   onNavigateToTab: (tab: any) => void;
+  onCustomize?: () => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -45,6 +49,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onPrintInvoice,
   onPrintVoucher,
   onNavigateToTab,
+  onCustomize,
 }) => {
   const {
     invoices,
@@ -60,6 +65,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     currentUser,
     addToast,
   } = useApp();
+  const show = (key: DashboardWidgetKey) => settings.dashboardWidgets?.[key] !== false;
 
   // Debt Grace Period & Alert states
   const [gracePeriodDays, setGracePeriodDays] = useState<number>(() => {
@@ -204,7 +210,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="space-y-6">
+      {onCustomize && (
+        <div className="flex justify-end -mt-2 -mb-4">
+          <button
+            type="button"
+            onClick={onCustomize}
+            className="text-[11px] font-bold text-slate-500 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>تخصيص الشاشة الرئيسية</span>
+          </button>
+        </div>
+      )}
       {/* Welcome & Liquidity Hero Banner */}
+      {show('welcomeBanner') && (
       <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 rounded-3xl p-6 sm:p-7 text-white shadow-lg relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
@@ -215,14 +234,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span className="text-xs text-emerald-200">({todayStr})</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-              المنظومة المالية البسيطة لإدارة الفواتير الورقية
+              {settings.companyName || 'سَنَد'}
             </h2>
             <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 max-w-xl leading-relaxed">
-              تتبع فوري لمبيعات ومشتريات ومصروفات المتجر، ضبط السيولة النقدية، احتساب نسب الموظفين وكشوفات الحساب.
+              متابعة المبيعات والمشتريات والمصروفات، والسيولة في الخزائن والمصارف، وأرصدة العملاء والموردين.
             </p>
           </div>
 
           {/* Big Liquidity Counter */}
+          {show('liquidity') && (
           <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/20 text-right min-w-[240px]">
             <div className="flex items-center justify-between text-xs font-semibold text-emerald-200">
               <span>إجمالي السيولة الحالية</span>
@@ -244,10 +264,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             </div>
           </div>
+          )}
         </div>
       </div>
+      )}
 
       {/* Today's Transactions Quick Counter Cards */}
+      {show('todayCards') && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
           <div className="flex items-center justify-between">
@@ -293,8 +316,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <span className="text-[10px] text-slate-400 mt-0.5 block">مديونيات على العملاء</span>
         </div>
       </div>
+      )}
 
       {/* Overdue Customer Debts Alert Card (بطاقة تنبيهات الديون المتأخرة وتجاوز فترة السماح) */}
+      {show('overdueDebts') && (
       <div
         className={`rounded-3xl border transition-all shadow-xs overflow-hidden ${
           overdueDebts.length > 0
@@ -578,9 +603,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
           )}
         </div>
       </div>
+      )}
 
       {/* Fast Inline Invoice Box (For ultra-fast cash entry directly on dashboard!) */}
-      {currentUser.permissions.canManageInvoices && (
+      {show('quickInvoice') && currentUser.permissions.canManageInvoices && (
         <div className="bg-white rounded-3xl p-5 border border-emerald-200/90 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -681,8 +707,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       )}
 
       {/* Main Grid: Recent Invoices & Recent Vouchers */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {(show('recentInvoices') || show('recentVouchers')) && (
+      <div className={`grid grid-cols-1 ${show('recentInvoices') && show('recentVouchers') ? 'lg:grid-cols-2' : ''} gap-6`}>
         {/* Recent Invoices */}
+        {show('recentInvoices') && (
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between">
           <div>
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
@@ -745,8 +773,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Recent Vouchers */}
+        {show('recentVouchers') && (
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between">
           <div>
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
@@ -800,7 +830,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
 
       {/* Statement Modal for Dashboard Quick Action */}
       <PartyStatementModal

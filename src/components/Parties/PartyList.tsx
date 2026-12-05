@@ -18,8 +18,7 @@ import {
 } from 'lucide-react';
 import { PartyModal } from './PartyModal';
 import { PartyStatementModal } from './PartyStatementModal';
-import { SharePartyPortalModal } from './SharePartyPortalModal';
-import { Globe } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 
 interface PartyListProps {
   onOpenNewVoucherForParty: (partyId: string, type: VoucherType) => void;
@@ -53,8 +52,7 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
 
   const [isStatementModalOpen, setIsStatementModalOpen] = useState(false);
   const [selectedPartyForStatement, setSelectedPartyForStatement] = useState<Party | null>(null);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [selectedPartyForShare, setSelectedPartyForShare] = useState<Party | null>(null);
+  const [openShareWithStatement, setOpenShareWithStatement] = useState(false);
 
   // Filtered
   const filteredParties = useMemo(() => {
@@ -381,14 +379,15 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
                           <button
                             type="button"
                             onClick={() => {
-                              setSelectedPartyForShare(p);
-                              setIsShareModalOpen(true);
+                              setSelectedPartyForStatement(p);
+                              setOpenShareWithStatement(true);
+                              setIsStatementModalOpen(true);
                             }}
                             className="px-2 py-1 rounded-xl bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 font-bold flex items-center gap-1 transition-colors text-[11px] shadow-2xs cursor-pointer"
-                            title="رابط كشف حساب مباشر للعميل/المورد"
+                            title="مشاركة كشف الحساب PDF"
                           >
-                            <Globe className="w-3.5 h-3.5 text-teal-600" />
-                            <span>رابط مباشر</span>
+                            <Share2 className="w-3.5 h-3.5 text-teal-600" />
+                            <span>مشاركة PDF</span>
                           </button>
 
                           {currentUser.permissions.canManageVouchers && (
@@ -581,14 +580,15 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedPartyForShare(p);
-                      setIsShareModalOpen(true);
+                      setSelectedPartyForStatement(p);
+                      setOpenShareWithStatement(true);
+                      setIsStatementModalOpen(true);
                     }}
                     className="px-2.5 py-1.5 rounded-xl bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 font-bold flex items-center gap-1 transition-colors cursor-pointer text-xs"
-                    title="رابط كشف حساب مباشر للعميل"
+                    title="مشاركة كشف الحساب PDF"
                   >
-                    <Globe className="w-3.5 h-3.5 text-teal-600" />
-                    <span>رابط مباشر</span>
+                    <Share2 className="w-3.5 h-3.5 text-teal-600" />
+                    <span>مشاركة PDF</span>
                   </button>
 
                   {currentUser.permissions.canManageVouchers && (
@@ -635,18 +635,12 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
         onClose={() => {
           setIsStatementModalOpen(false);
           setSelectedPartyForStatement(null);
+          setOpenShareWithStatement(false);
         }}
         party={selectedPartyForStatement}
+        openShareOnMount={openShareWithStatement}
       />
 
-      <SharePartyPortalModal
-        isOpen={isShareModalOpen}
-        onClose={() => {
-          setIsShareModalOpen(false);
-          setSelectedPartyForShare(null);
-        }}
-        party={selectedPartyForShare}
-      />
     </div>
   );
 };

@@ -29,8 +29,39 @@ import {
   Database,
   Calendar,
   AlertTriangle,
+  Palette,
+  LayoutDashboard,
 } from 'lucide-react';
-import { PrintLogoSize, PrintFontSize, PrintVoucherPaperSize } from '../types';
+import {
+  PrintLogoSize,
+  PrintFontSize,
+  PrintVoucherPaperSize,
+  DocHeaderStyle,
+  DashboardWidgetKey,
+  CompanySettings,
+} from '../types';
+import {
+  DocPage,
+  DocHeader,
+  DEFAULT_BRAND_COLOR,
+  BRAND_PRESETS,
+  DEFAULT_INVOICE_CLOSING,
+  invoiceClosingText,
+} from './Print/DocumentParts';
+import { defaultCurrencyWords } from '../utils/tafqit';
+import { desktopApi } from '../utils/storage';
+
+export type SettingsTab = 'general' | 'print' | 'dashboard' | 'admin' | 'fiscal';
+
+export const DASHBOARD_WIDGETS: Array<{ key: DashboardWidgetKey; label: string; hint: string }> = [
+  { key: 'welcomeBanner', label: 'شريط الترحيب', hint: 'الشريط العلوي باسم المنشأة والتاريخ' },
+  { key: 'liquidity', label: 'إجمالي السيولة', hint: 'مجموع أرصدة الخزائن والمصارف داخل شريط الترحيب' },
+  { key: 'todayCards', label: 'بطاقات حركة اليوم', hint: 'مبيعات ومقبوضات ومصروفات اليوم' },
+  { key: 'overdueDebts', label: 'الديون المتأخرة', hint: 'تنبيه بالعملاء المتجاوزين لمدة السماح' },
+  { key: 'quickInvoice', label: 'إدخال فاتورة سريع', hint: 'نموذج مختصر لإضافة فاتورة من الشاشة الرئيسية' },
+  { key: 'recentInvoices', label: 'آخر الفواتير', hint: 'قائمة بأحدث الفواتير المسجلة' },
+  { key: 'recentVouchers', label: 'آخر السندات', hint: 'قائمة بأحدث سندات القبض والصرف' },
+];
 import { CloseFiscalYearModal } from './Settings/CloseFiscalYearModal';
 import { ZeroOutSystemModal } from './Settings/ZeroOutSystemModal';
 import { FiscalYearsArchiveModal } from './Settings/FiscalYearsArchiveModal';
@@ -39,13 +70,15 @@ interface CompanySettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigateToUsers?: () => void;
-  initialTab?: 'general' | 'print' | 'admin' | 'fiscal';
+  onOpenBackups?: () => void;
+  initialTab?: SettingsTab;
 }
 
 export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   isOpen,
   onClose,
   onNavigateToUsers,
+  onOpenBackups,
   initialTab,
 }) => {
   const {
@@ -53,7 +86,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
     updateSettings,
     currentUser,
     users,
-    setCurrentUser,
+    requestUserSwitch,
     lockSystem,
     exportDatabase,
     importDatabase,
@@ -63,7 +96,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   } = useApp();
 
   // Active Tab: 'print' | 'general' | 'admin' | 'fiscal'
-  const [activeTab, setActiveTab] = useState<'general' | 'print' | 'admin' | 'fiscal'>(
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
     initialTab || 'print'
   );
 
@@ -88,8 +121,25 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   const [taxNumber, setTaxNumber] = useState(settings.taxNumber || '');
   const [email, setEmail] = useState(settings.email || '');
   const [invoiceFooterTerms, setInvoiceFooterTerms] = useState(
-    settings.invoiceFooterTerms ||
-      'البضاعة المباعة لا ترد ولا تستبدل بعد 3 أيام • تعتبر هذه الفاتورة سنداً ملزماً للطرفين'
+    invoiceClosingText({ ...settings, showInvoiceFooterTerms: undefined }) ||
+      settings.invoiceFooterTerms ||
+      DEFAULT_INVOICE_CLOSING
+  );
+  const [showInvoiceFooterTerms, setShowInvoiceFooterTerms] = useState<boolean>(
+    settings.showInvoiceFooterTerms !== false
+  );
+  const [statementFooterNote, setStatementFooterNote] = useState(settings.statementFooterNote || '');
+  const [brandColor, setBrandColor] = useState(settings.brandColor || DEFAULT_BRAND_COLOR);
+  const [applyBrandToUi, setApplyBrandToUi] = useState<boolean>(settings.applyBrandToUi !== false);
+  const [docHeaderStyle, setDocHeaderStyle] = useState<DocHeaderStyle>(settings.docHeaderStyle || 'line');
+  const [showAmountInWords, setShowAmountInWords] = useState<boolean>(settings.showAmountInWords !== false);
+  const [currencyName, setCurrencyName] = useState(settings.currencyName || '');
+  const [currencyFractionName, setCurrencyFractionName] = useState(settings.currencyFractionName || '');
+  const [currencyFractionUnits, setCurrencyFractionUnits] = useState<string>(
+    settings.currencyFractionUnits ? String(settings.currencyFractionUnits) : ''
+  );
+  const [dashboardWidgets, setDashboardWidgets] = useState<Partial<Record<DashboardWidgetKey, boolean>>>(
+    settings.dashboardWidgets || {}
   );
   const [logoUrl, setLogoUrl] = useState<string | undefined>(settings.logoUrl);
   const [debtGracePeriodDays, setDebtGracePeriodDays] = useState<number>(
@@ -191,10 +241,41 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
       recipientSignatureLabel: recipientSignatureLabel.trim() || 'توقيع المستلم / العميل',
       auditorSignatureLabel: auditorSignatureLabel.trim() || 'المحاسب المسؤول / الإدارة',
       printVoucherSize,
+
+      // الهوية والملاحظات الختامية
+      brandColor: /^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : DEFAULT_BRAND_COLOR,
+      docHeaderStyle,
+      applyBrandToUi,
+      showAmountInWords,
+      currencyName: currencyName.trim() || undefined,
+      currencyFractionName: currencyFractionName.trim() || undefined,
+      currencyFractionUnits: Number(currencyFractionUnits) > 1 ? Math.round(Number(currencyFractionUnits)) : undefined,
+      showInvoiceFooterTerms: showInvoiceFooterTerms && !!invoiceFooterTerms.trim(),
+      statementFooterNote: statementFooterNote.trim(),
+      dashboardWidgets,
     });
 
-    addToast('success', 'تم حفظ إعدادات الشركة وتنسيقات الطباعة بنجاح');
+    addToast('success', 'تم حفظ الإعدادات بنجاح');
     onClose();
+  };
+
+  const previewSettings: CompanySettings = {
+    ...settings,
+    companyName: companyName || 'اسم المنشأة',
+    phone,
+    address,
+    email,
+    commercialRegister,
+    taxNumber,
+    logoUrl,
+    printLogoSize,
+    showLogoInPrint: showLogoInPrint && printLogoSize !== 'hidden',
+    printFontSize,
+    showTaxAndCRInPrint,
+    showAddressPhoneInPrint,
+    showEmailInPrint,
+    brandColor: /^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : DEFAULT_BRAND_COLOR,
+    docHeaderStyle,
   };
 
   // Preview logo dimensions
@@ -218,7 +299,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                إعدادات المنشأة وتنسيق مستندات الطباعة
+                الإعدادات
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 تعديل بيانات الشركة والشعار والتحكم الكامل في أحجام وتنسيقات ورقة الطباعة
@@ -245,10 +326,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             }`}
           >
             <Printer className="w-4 h-4 text-emerald-600" />
-            <span>تنسيق مستندات الطباعة يدوياً</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">
-              جديد
-            </span>
+            <span>الطباعة والهوية</span>
           </button>
 
           <button
@@ -261,7 +339,20 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             }`}
           >
             <Building className="w-4 h-4 text-slate-500" />
-            <span>بيانات الشركة وشعار الحساب</span>
+            <span>بيانات المنشأة</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            className={`px-4 py-2.5 rounded-t-xl flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'dashboard'
+                ? 'bg-white text-slate-900 border-t-2 border-emerald-600 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <LayoutDashboard className="w-4 h-4 text-emerald-600" />
+            <span>الشاشة الرئيسية</span>
           </button>
 
           <button
@@ -274,7 +365,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             }`}
           >
             <Shield className="w-4 h-4 text-indigo-600" />
-            <span>الإدارة والمستخدمين والصلاحيات</span>
+            <span>المستخدمون والبيانات</span>
           </button>
 
           <button
@@ -303,6 +394,100 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
           {/* ========================================================================= */}
           {activeTab === 'print' && (
             <div className="space-y-6">
+              {/* Brand identity: color + header style + preview */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-4">
+                <label className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-emerald-600" />
+                  <span>هوية المطبوعات: اللون الأساسي وشكل الترويسة</span>
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {BRAND_PRESETS.map((p) => (
+                    <button
+                      key={p.color}
+                      type="button"
+                      title={p.name}
+                      onClick={() => setBrandColor(p.color)}
+                      className={`w-8 h-8 rounded-full border-2 cursor-pointer flex items-center justify-center ${
+                        brandColor.toLowerCase() === p.color ? 'border-slate-900 scale-110' : 'border-white shadow'
+                      }`}
+                      style={{ background: p.color }}
+                    >
+                      {brandColor.toLowerCase() === p.color && <Check className="w-4 h-4 text-white" />}
+                    </button>
+                  ))}
+                  <label className="flex items-center gap-2 text-[11px] font-bold text-slate-600 mr-2">
+                    <span>لون مخصص:</span>
+                    <input
+                      type="color"
+                      value={/^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : DEFAULT_BRAND_COLOR}
+                      onChange={(e) => setBrandColor(e.target.value)}
+                      className="w-9 h-8 rounded border border-slate-300 bg-white cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={brandColor}
+                      onChange={(e) => setBrandColor(e.target.value.trim())}
+                      className="w-24 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
+                      placeholder="#047857"
+                    />
+                  </label>
+                </div>
+                <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={applyBrandToUi}
+                    onChange={(e) => setApplyBrandToUi(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                  <span>تطبيق هذا اللون على واجهة البرنامج أيضاً (الأزرار والقوائم)</span>
+                </label>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  {(
+                    [
+                      ['line', 'خط سفلي', 'بسيط واقتصادي في الحبر'],
+                      ['band', 'شريط ملوّن', 'خلفية بلون الهوية'],
+                      ['centered', 'في المنتصف', 'الشعار والاسم في الوسط'],
+                    ] as Array<[DocHeaderStyle, string, string]>
+                  ).map(([key, label, hint]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setDocHeaderStyle(key)}
+                      className={`p-2.5 rounded-xl border text-right cursor-pointer transition-all ${
+                        docHeaderStyle === key
+                          ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
+                          : 'bg-white border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="font-bold text-slate-900 flex items-center justify-between">
+                        <span>{label}</span>
+                        {docHeaderStyle === key && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">{hint}</div>
+                    </button>
+                  ))}
+                </div>
+                <div className="rounded-xl border border-slate-300 bg-white overflow-hidden">
+                  <div className="text-[10px] font-bold text-slate-400 px-3 pt-2 flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>معاينة حية للترويسة</span>
+                  </div>
+                  <div className="pointer-events-none">
+                    <DocPage settings={previewSettings} paper="A4" className="sf-preview">
+                      <DocHeader
+                        settings={previewSettings}
+                        title="فاتورة مبيعات"
+                        meta={[
+                          { label: 'رقم', value: 'INV-1001' },
+                          { label: 'التاريخ', value: new Date().toISOString().substring(0, 10) },
+                        ]}
+                      />
+                    </DocPage>
+                  </div>
+                </div>
+              </div>
+
               {/* Section 1: Logo Size & Presence */}
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between">
@@ -413,49 +598,6 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
                   </button>
                 </div>
 
-                {/* Interactive Live Print Header Preview Box */}
-                <div className="mt-3 p-3 bg-white rounded-xl border border-slate-300">
-                  <div className="text-[10px] font-bold text-slate-400 mb-2 flex items-center gap-1.5">
-                    <Eye className="w-3.5 h-3.5 text-slate-400" />
-                    <span>معاينة حية لشكل ترويسة الفاتورة المطبوعة بالمقاس المحدد:</span>
-                  </div>
-
-                  <div className="p-3 bg-slate-50/70 border border-slate-200 rounded-lg flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      {showLogoInPrint && printLogoSize !== 'hidden' && (
-                        <>
-                          {logoUrl ? (
-                            <div
-                              className={`${getPreviewLogoClass()} rounded-md overflow-hidden bg-white border border-slate-300 p-0.5 flex items-center justify-center shrink-0 shadow-2xs`}
-                            >
-                              <img src={logoUrl} alt="Logo" className="max-h-full max-w-full object-contain" />
-                            </div>
-                          ) : (
-                            <div
-                              className={`${getPreviewLogoClass()} rounded-md bg-slate-900 text-white flex items-center justify-center shrink-0`}
-                            >
-                              <Building className="w-4 h-4 text-emerald-400" />
-                            </div>
-                          )}
-                        </>
-                      )}
-
-                      <div>
-                        <div className="font-black text-slate-950 text-sm sm:text-base leading-tight">
-                          {companyName || 'اسم شركتك أو مؤسستك الرسمية'}
-                        </div>
-                        <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5 font-mono">
-                          {showAddressPhoneInPrint && <span>هاتف: {phone || '091XXXXXXX'}</span>}
-                          {showTaxAndCRInPrint && <span>• س.ت: {commercialRegister || 'CR-XXXXX'}</span>}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span className="text-[10px] font-bold text-slate-400 px-2 py-1 bg-white border border-slate-200 rounded">
-                      نموذج الترويسة
-                    </span>
-                  </div>
-                </div>
               </div>
 
               {/* Section 2: Print Typography Size */}
@@ -632,20 +774,139 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
                 </div>
               </div>
 
-              {/* Section 6: Footer Terms */}
-              <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-200/80">
-                <label className="block text-xs font-bold text-amber-950 mb-1.5 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-amber-700" />
-                  <span>شروط وملاحظات أسفل الفاتورة والطباعة (Footer Terms)</span>
+              {/* Section 6: Amount in words */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="text-xs font-bold text-slate-900">
+                    كتابة المبلغ بالحروف في الفواتير والسندات (فقط ... لا غير)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={showAmountInWords}
+                    onChange={(e) => setShowAmountInWords(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                </label>
+                {showAmountInWords && (
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <label className="block text-slate-600 mb-1 text-[11px] font-bold">اسم العملة</label>
+                      <input
+                        type="text"
+                        value={currencyName}
+                        onChange={(e) => setCurrencyName(e.target.value)}
+                        placeholder={defaultCurrencyWords(currency).currencyName}
+                        className="w-full px-3 py-2 bg-white rounded-xl border border-slate-300 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-600 mb-1 text-[11px] font-bold">اسم الجزء (الكسر)</label>
+                      <input
+                        type="text"
+                        value={currencyFractionName}
+                        onChange={(e) => setCurrencyFractionName(e.target.value)}
+                        placeholder={defaultCurrencyWords(currency).fractionName || 'مثال: درهم'}
+                        className="w-full px-3 py-2 bg-white rounded-xl border border-slate-300 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-600 mb-1 text-[11px] font-bold">عدد الأجزاء في الوحدة</label>
+                      <input
+                        type="number"
+                        min={2}
+                        value={currencyFractionUnits}
+                        onChange={(e) => setCurrencyFractionUnits(e.target.value)}
+                        placeholder={String(defaultCurrencyWords(currency).fractionUnits)}
+                        className="w-full px-3 py-2 bg-white rounded-xl border border-slate-300 text-xs font-bold"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Section 7: Invoice closing sentence */}
+              <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-200/80 space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-amber-700" />
+                    <span>الجملة الختامية أسفل الفاتورة</span>
+                  </span>
+                  <span className="flex items-center gap-2 text-[11px] font-bold text-amber-900">
+                    <span>{showInvoiceFooterTerms ? 'تظهر في الطباعة' : 'لا تظهر'}</span>
+                    <input
+                      type="checkbox"
+                      checked={showInvoiceFooterTerms}
+                      onChange={(e) => setShowInvoiceFooterTerms(e.target.checked)}
+                      className="w-4 h-4 accent-amber-600"
+                    />
+                  </span>
                 </label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={invoiceFooterTerms}
+                  disabled={!showInvoiceFooterTerms}
                   onChange={(e) => setInvoiceFooterTerms(e.target.value)}
-                  placeholder="مثال: البضاعة المباعة لا ترد ولا تستبدل بعد 3 أيام • تعتبر هذه الفاتورة سنداً ملزماً للطرفين • شكراً لتعاملكم معنا"
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs leading-relaxed"
+                  placeholder={'مثال: نرجو السداد خلال 30 يوماً.\nأو بيانات التحويل: مصرف ... رقم الحساب ... IBAN ...'}
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs leading-relaxed disabled:opacity-50"
                 ></textarea>
+                <p className="text-[11px] text-amber-800">
+                  يمكن كتابة أكثر من سطر، مثل شروط السداد أو بيانات الحساب المصرفي للتحويل.
+                </p>
               </div>
+
+              {/* Section 8: Statement footer note */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
+                <label className="block text-xs font-bold text-slate-900">ملاحظة أسفل كشوف الحساب (اختياري)</label>
+                <input
+                  type="text"
+                  value={statementFooterNote}
+                  onChange={(e) => setStatementFooterNote(e.target.value)}
+                  placeholder="مثال: يرجى مراجعتنا خلال 15 يوماً في حال وجود أي ملاحظة على الكشف"
+                  className="w-full px-3 py-2 bg-white rounded-xl border border-slate-300 text-xs"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* TAB: DASHBOARD WIDGETS (تخصيص الشاشة الرئيسية)                              */}
+          {/* ========================================================================= */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-3">
+              <p className="text-xs text-slate-600">اختر الأقسام التي تظهر في الشاشة الرئيسية (لوحة التحكم):</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {DASHBOARD_WIDGETS.map((w) => {
+                  const on = dashboardWidgets[w.key] !== false;
+                  const disabled = w.key === 'liquidity' && dashboardWidgets.welcomeBanner === false;
+                  return (
+                    <label
+                      key={w.key}
+                      className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                        on && !disabled ? 'bg-emerald-50/60 border-emerald-300' : 'bg-white border-slate-200'
+                      } ${disabled ? 'opacity-50' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        disabled={disabled}
+                        onChange={(e) => setDashboardWidgets((prev) => ({ ...prev, [w.key]: e.target.checked }))}
+                        className="w-4 h-4 mt-0.5 accent-emerald-600"
+                      />
+                      <span>
+                        <span className="block text-xs font-bold text-slate-900">{w.label}</span>
+                        <span className="block text-[11px] text-slate-500">{w.hint}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setDashboardWidgets({})}
+                className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+              >
+                إظهار الكل (الوضع الافتراضي)
+              </button>
             </div>
           )}
 
@@ -912,8 +1173,9 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
                       <div
                         key={u.id}
                         onClick={() => {
-                          setCurrentUser(u);
-                          addToast('info', `تم التبديل بنجاح إلى: ${u.fullName} (${u.role})`);
+                          if (isActive) return;
+                          onClose();
+                          requestUserSwitch(u.id);
                         }}
                         className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                           isActive
@@ -991,6 +1253,24 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
                   <Database className="w-4 h-4 text-slate-600" />
                   <span>النسخ الاحتياطي وحماية البيانات محلياً</span>
                 </div>
+                {desktopApi && onOpenBackups && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenBackups();
+                    }}
+                    className="w-full p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 text-right flex items-center gap-3 cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4 text-emerald-700" />
+                    <span>
+                      <span className="block text-xs font-bold text-slate-900">النسخ الاحتياطية اليومية والاستعادة</span>
+                      <span className="block text-[10px] text-slate-500">
+                        عرض النسخ التلقائية واسترجاع البيانات إلى أي يوم سابق
+                      </span>
+                    </span>
+                  </button>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
@@ -1182,7 +1462,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
               className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-emerald-600/30 transition-all active:scale-95 cursor-pointer"
             >
               <CheckCircle className="w-4 h-4" />
-              <span>حفظ الإعدادات وتنسيقات الطباعة</span>
+              <span>حفظ الإعدادات</span>
             </button>
           </div>
         </div>

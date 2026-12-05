@@ -9,7 +9,8 @@ export const initialCompanySettings: CompanySettings = {
   commercialRegister: 'CR-2024-88412',
   taxNumber: 'TX-902184-LBY',
   email: 'info@al-ofoq-trading.ly',
-  invoiceFooterTerms: 'البضاعة المباعة لا ترد ولا تستبدل بعد مرور 3 أيام من تاريخ الاستلام • تعتبر هذه الفاتورة سنداً ملزماً للطرفين • شكراً لثقتكم وتواجدكم معنا',
+  invoiceFooterTerms: 'نرجو التكرم بسداد المبلغ المتبقي خلال 30 يوماً من تاريخ الفاتورة.',
+  showInvoiceFooterTerms: true,
   expenseCategories: [
     'صيانة ومرافق',
     'إيجار المقر',

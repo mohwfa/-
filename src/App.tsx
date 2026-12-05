@@ -14,13 +14,19 @@ import { EmployeeList } from './components/Employees/EmployeeList';
 import { ReportsView } from './components/Reports/ReportsView';
 import { UserManagement } from './components/Users/UserManagement';
 import { PrintSlipModal } from './components/Print/PrintSlipModal';
-import { CompanySettingsModal } from './components/CompanySettingsModal';
+import { CompanySettingsModal, type SettingsTab } from './components/CompanySettingsModal';
 import { AboutSystemModal } from './components/AboutSystemModal';
 import { LockScreen } from './components/Auth/LockScreen';
-import { PublicStatementPortal } from './components/Portal/PublicStatementPortal';
+import { SetupWizard } from './components/Setup/SetupWizard';
+import { UpdateBanner } from './components/UpdateBanner';
+import { useBrandTheme } from './utils/brandTheme';
+import { BackupRestoreModal } from './components/Settings/BackupRestoreModal';
 import { Invoice, InvoiceType, Voucher, VoucherType } from './types';
+import { SingleCompanyBundle } from './utils/storage';
 
 function MainApp() {
+  const { settings } = useApp();
+  useBrandTheme(settings.brandColor, settings.applyBrandToUi !== false);
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
 
   // Modals state
@@ -35,12 +41,13 @@ function MainApp() {
 
   const [isCompanySettingsOpen, setIsCompanySettingsOpen] = useState(false);
   const [companySettingsInitialTab, setCompanySettingsInitialTab] = useState<
-    'general' | 'print' | 'admin' | 'fiscal'
+    SettingsTab
   >('general');
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
+  const [isBackupsOpen, setIsBackupsOpen] = useState(false);
 
   const handleOpenCompanySettings = (
-    tab: 'general' | 'print' | 'admin' | 'fiscal' = 'general'
+    tab: SettingsTab = 'general'
   ) => {
     setCompanySettingsInitialTab(tab);
     setIsCompanySettingsOpen(true);
@@ -94,8 +101,18 @@ function MainApp() {
     setIsVoucherModalOpen(true);
   };
 
+  if (settings.setupCompleted === false) {
+    return (
+      <>
+        <SetupWizard />
+        <ToastContainer />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-100/70 text-slate-800 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
+      <UpdateBanner />
       <Header
         onOpenNewInvoice={() => handleOpenNewInvoice('sale')}
         onOpenNewVoucher={() => handleOpenNewVoucher('receipt')}
@@ -103,6 +120,7 @@ function MainApp() {
         onNavigateToUsers={() => setCurrentTab('users')}
         onOpenCompanySettings={handleOpenCompanySettings}
         onOpenAbout={() => setIsAboutModalOpen(true)}
+        onOpenBackups={() => setIsBackupsOpen(true)}
       />
 
       <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-4 p-3 sm:p-5 lg:p-6">
@@ -117,6 +135,7 @@ function MainApp() {
               onPrintInvoice={handlePrintInvoice}
               onPrintVoucher={handlePrintVoucher}
               onNavigateToTab={(tab) => setCurrentTab(tab)}
+              onCustomize={() => handleOpenCompanySettings('dashboard')}
             />
           )}
 
@@ -191,13 +210,17 @@ function MainApp() {
         onClose={() => setIsCompanySettingsOpen(false)}
         onNavigateToUsers={() => setCurrentTab('users')}
         initialTab={companySettingsInitialTab}
+        onOpenBackups={() => setIsBackupsOpen(true)}
       />
+
+      <BackupRestoreModal isOpen={isBackupsOpen} onClose={() => setIsBackupsOpen(false)} />
 
       <AboutSystemModal
         isOpen={isAboutModalOpen}
         onClose={() => setIsAboutModalOpen(false)}
         onNavigateToTab={(tab) => setCurrentTab(tab)}
         onOpenCompanySettings={handleOpenCompanySettings}
+        onOpenBackups={() => setIsBackupsOpen(true)}
       />
 
       <LockScreen />
@@ -206,32 +229,9 @@ function MainApp() {
   );
 }
 
-export default function App() {
-  const [portalToken, setPortalToken] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const params = new URLSearchParams(window.location.search);
-    const portal = params.get('portal');
-    const token = params.get('token');
-    if (portal === 'statement' && token) {
-      return token;
-    }
-    return null;
-  });
-
-  if (portalToken) {
-    return (
-      <PublicStatementPortal
-        token={portalToken}
-        onExitPortal={() => {
-          setPortalToken(null);
-          window.history.pushState({}, '', window.location.pathname);
-        }}
-      />
-    );
-  }
-
+export default function App({ initialBundle }: { initialBundle: SingleCompanyBundle }) {
   return (
-    <AppProvider>
+    <AppProvider initialBundle={initialBundle}>
       <MainApp />
     </AppProvider>
   );
