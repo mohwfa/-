@@ -13,6 +13,17 @@ import {
   Building,
 } from 'lucide-react';
 import { printElement, openPrintWindow, downloadPrintableHtml } from '../../utils/printHelper';
+import {
+  DocPage,
+  DocHeader,
+  DocInfo,
+  DocSummary,
+  DocSignatures,
+  DocFooter,
+  BalanceText,
+  Money,
+  Num,
+} from '../Print/DocumentParts';
 import { getPrintStyles } from '../../utils/printStyleHelper';
 import { Download, Share2 } from 'lucide-react';
 import { ShareStatementModal } from './ShareStatementModal';
@@ -172,239 +183,90 @@ export const PartyStatementModal: React.FC<PartyStatementModalProps> = ({
         {/* Printable Content (Formatted for A4) */}
         <div
           id="partyPrintableArea"
-          className="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm flex-1 print:p-0 print:bg-white a4-paper-sheet max-w-[210mm] mx-auto w-full"
+          className="p-3 sm:p-6 overflow-y-auto flex-1 bg-slate-100/70 print:p-0 print:bg-white"
         >
-          {/* Executive Printable Company Header (Small Logo + Company Info) */}
-          <div className="border-b-2 border-slate-900 pb-3 mb-4">
-            <div className="flex items-center justify-between gap-3">
-              {/* Right: Logo & Company Name */}
-              <div className="flex items-center gap-3 text-right">
-                {printStyles.showLogo && (
-                  <>
-                    {settings.logoUrl ? (
-                      <div
-                        className={`${printStyles.logoWrapperClass} rounded-lg overflow-hidden flex items-center justify-center p-0.5 bg-white border border-slate-300 shrink-0`}
-                      >
-                        <img
-                          src={settings.logoUrl}
-                          alt={settings.companyName}
-                          className={printStyles.logoImgClass}
-                        />
-                      </div>
-                    ) : (
-                      <div
-                        className={`${printStyles.logoWrapperClass} rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0`}
-                      >
-                        <Building className={`${printStyles.fallbackIconClass} text-emerald-400`} />
-                      </div>
-                    )}
-                  </>
-                )}
-
-                <div>
-                  <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight leading-tight">
-                    {settings.companyName}
-                  </h1>
-                  <div className="text-[11px] text-slate-600 mt-0.5 space-y-0.5">
-                    {printStyles.showAddressPhone && (
-                      <div className="flex items-center gap-2">
-                        {settings.phone && <span>هاتف: {settings.phone}</span>}
-                        {settings.address && <span>• المقر: {settings.address}</span>}
-                      </div>
-                    )}
-                    <div className="flex items-center gap-2 font-mono text-[10px]">
-                      {printStyles.showTaxAndCR && settings.commercialRegister && (
-                        <span>س.ت: {settings.commercialRegister}</span>
-                      )}
-                      {printStyles.showTaxAndCR && settings.taxNumber && (
-                        <span>• ر.ض: {settings.taxNumber}</span>
-                      )}
-                      {printStyles.showEmail && settings.email && (
-                        <span>• {settings.email}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Left: Document Badge */}
-              <div className="text-left bg-slate-50 border-2 border-slate-900 rounded-xl p-2.5 min-w-[200px] shrink-0 text-slate-900">
-                <div className="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-1 text-right">
-                  كشف حساب أستاذ تفصيلي
-                </div>
-                <div className="text-[11px] text-slate-700 mt-1 space-y-0.5 text-right font-mono">
-                  <div className="flex justify-between gap-2">
-                    <span className="font-semibold text-slate-500">تاريخ الاستخراج:</span>
-                    <span className="font-bold text-slate-900">{new Date().toLocaleDateString('ar-LY')}</span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="font-semibold text-slate-500">العملة:</span>
-                    <span className="font-bold text-slate-900">{settings.currency}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Party Account & Financial Status Summary */}
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-300 grid grid-cols-1 md:grid-cols-2 gap-3 print:bg-slate-50 print:border-slate-800">
-            <div className="space-y-1 text-xs">
-              <span className="text-slate-500 block text-[11px]">بيانات الحساب:</span>
-              <div className="font-black text-slate-950 text-base">{party.name}</div>
-              <div className="text-[11px] text-slate-600 space-y-0.5">
-                {party.phone && party.phone !== '-' && (
-                  <div className="flex items-center gap-1 font-mono">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{party.phone}</span>
-                  </div>
-                )}
-                {party.address && (
-                  <div className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{party.address}</span>
-                  </div>
-                )}
-                {party.notes && <p className="text-slate-500 text-[10px] pt-0.5">{party.notes}</p>}
-              </div>
-            </div>
-
-            {/* Financial Status Summary Cards */}
-            <div className="grid grid-cols-3 gap-2 bg-white p-2.5 rounded-xl border border-slate-300 text-center print:border-slate-800">
-              <div>
-                <span className="text-slate-500 block text-[10px] font-bold">إجمالي المدين (عليه)</span>
-                <span className="font-black text-rose-700 text-xs sm:text-sm font-mono">
-                  {balanceInfo.debit.toLocaleString()}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 block text-[10px] font-bold">إجمالي الدائن (له)</span>
-                <span className="font-black text-blue-700 text-xs sm:text-sm font-mono">
-                  {balanceInfo.credit.toLocaleString()}
-                </span>
-              </div>
-              <div className="bg-slate-50 rounded-lg p-1 print:bg-slate-100">
-                <span className="text-slate-700 block text-[10px] font-bold">الرصيد الصافي</span>
-                <span
-                  className={`font-black text-xs sm:text-sm block font-mono ${
-                    balanceInfo.status === 'debit'
-                      ? 'text-rose-800'
-                      : balanceInfo.status === 'credit'
-                      ? 'text-blue-800'
-                      : 'text-emerald-800'
-                  }`}
-                >
-                  {Math.abs(balanceInfo.net).toLocaleString()} {settings.currency}
-                </span>
-                <span className="text-[9px] font-bold block text-slate-500">
-                  {balanceInfo.status === 'debit'
-                    ? 'مطلوب منه (عليه)'
-                    : balanceInfo.status === 'credit'
-                    ? 'مستحق له (له)'
-                    : 'خالص ومتزن'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Statement Movements Table */}
-          <div className="border border-slate-300 rounded-xl overflow-hidden shadow-2xs print:border-slate-800 print:shadow-none">
-            <table className="w-full text-right text-xs">
-              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 print:bg-slate-200 print:border-slate-800">
+          <DocPage settings={settings} paper="A4">
+            <DocHeader
+              settings={settings}
+              title="كشف حساب"
+              meta={[
+                { label: 'الفترة', value: 'كل الحركات' },
+                { label: 'حتى تاريخ', value: <Num>{new Date().toISOString().substring(0, 10)}</Num> },
+              ]}
+            />
+            <DocInfo
+              items={[
+                { label: 'الحساب:', value: party.name },
+                {
+                  label: 'النوع:',
+                  value: party.type === 'customer' ? 'عميل' : party.type === 'supplier' ? 'مورد' : 'عميل ومورد',
+                },
+                party.phone && party.phone !== '-' ? { label: 'الهاتف:', value: <Num>{party.phone}</Num> } : null,
+                party.address ? { label: 'العنوان:', value: party.address } : null,
+              ]}
+            />
+            <DocSummary
+              items={[
+                { label: 'إجمالي المدين (عليه)', value: <Money value={balanceInfo.debit} /> },
+                { label: 'إجمالي الدائن (له)', value: <Money value={balanceInfo.credit} /> },
+                {
+                  label: 'الرصيد النهائي',
+                  value: <BalanceText value={balanceInfo.net} positiveMeans="عليه" currency={settings.currency} />,
+                  tone: balanceInfo.status === 'debit' ? 'danger' : balanceInfo.status === 'credit' ? 'success' : 'accent',
+                },
+              ]}
+            />
+            <table className="sf-table">
+              <thead>
                 <tr>
-                  <th className="py-2.5 px-3">التاريخ</th>
-                  <th className="py-2.5 px-3">نوع الحركة</th>
-                  <th className="py-2.5 px-3">رقم المرجع</th>
-                  <th className="py-2.5 px-3">البيان والتفاصيل</th>
-                  <th className="py-2.5 px-3 text-rose-700">مدين (عليه)</th>
-                  <th className="py-2.5 px-3 text-blue-700">دائن (له)</th>
-                  <th className="py-2.5 px-3 text-slate-900">الرصيد التراكمي</th>
+                  <th style={{ width: 86 }}>التاريخ</th>
+                  <th>البيان</th>
+                  <th style={{ width: 96 }}>المرجع</th>
+                  <th className="n" style={{ width: 86 }}>مدين</th>
+                  <th className="n" style={{ width: 86 }}>دائن</th>
+                  <th className="n" style={{ width: 116 }}>الرصيد</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 print:divide-slate-300">
+              <tbody>
                 {statement.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400">
-                      لا توجد فواتير أو حركات مسجلة لهذا الحساب حتى الآن
+                    <td colSpan={6} className="c" style={{ padding: 18, color: '#6b7280' }}>
+                      لا توجد حركات على هذا الحساب
                     </td>
                   </tr>
                 ) : (
-                  statement.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-2 px-3 text-slate-600 font-mono whitespace-nowrap">{row.date}</td>
-                      <td className="py-2 px-3 font-bold text-slate-900 whitespace-nowrap">{row.type}</td>
-                      <td className="py-2 px-3 font-mono font-bold text-slate-800 whitespace-nowrap">
-                        {row.refNumber}
+                  statement.map((item) => (
+                    <tr key={item.id} className={item.id === 'opening' ? 'sf-opening' : undefined}>
+                      <td><Num>{item.date.substring(0, 10)}</Num></td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{item.type}</div>
+                        {item.description && item.description !== item.type && (
+                          <div style={{ color: '#6b7280', fontSize: '0.92em' }}>{item.description}</div>
+                        )}
                       </td>
-                      <td className="py-2 px-3 text-slate-700 text-[11px]">{row.description}</td>
-                      <td className="py-2 px-3 font-bold text-rose-700 font-mono whitespace-nowrap">
-                        {row.debit > 0 ? row.debit.toLocaleString() : '-'}
-                      </td>
-                      <td className="py-2 px-3 font-bold text-blue-700 font-mono whitespace-nowrap">
-                        {row.credit > 0 ? row.credit.toLocaleString() : '-'}
-                      </td>
-                      <td className="py-2 px-3 font-black text-xs font-mono whitespace-nowrap">
-                        <span
-                          className={
-                            row.balance > 0.01
-                              ? 'text-rose-800'
-                              : row.balance < -0.01
-                              ? 'text-blue-800'
-                              : 'text-slate-800'
-                          }
-                        >
-                          {Math.abs(row.balance).toLocaleString()} {settings.currency}
-                          <span className="text-[9px] font-semibold mr-1 text-slate-500">
-                            {row.balance > 0.01 ? '(عليه)' : row.balance < -0.01 ? '(له)' : ''}
-                          </span>
-                        </span>
-                      </td>
+                      <td><Num>{item.refNumber !== '-' ? item.refNumber : ''}</Num></td>
+                      <td className="n">{item.debit > 0 ? <Money value={item.debit} /> : ''}</td>
+                      <td className="n">{item.credit > 0 ? <Money value={item.credit} /> : ''}</td>
+                      <td className="n"><BalanceText value={item.balance} positiveMeans="عليه" /></td>
                     </tr>
                   ))
                 )}
+                {statement.length > 0 && (
+                  <tr className="sf-total">
+                    <td colSpan={3}>الإجمالي</td>
+                    <td className="n"><Money value={balanceInfo.debit} /></td>
+                    <td className="n"><Money value={balanceInfo.credit} /></td>
+                    <td className="n"><BalanceText value={balanceInfo.net} positiveMeans="عليه" /></td>
+                  </tr>
+                )}
               </tbody>
-              <tfoot className="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-800 print:bg-slate-200">
-                <tr>
-                  <td colSpan={4} className="py-2.5 px-3 text-right">
-                    إجمالي حركات الكشف:
-                  </td>
-                  <td className="py-2.5 px-3 font-black text-rose-800 font-mono">
-                    {balanceInfo.debit.toLocaleString()}
-                  </td>
-                  <td className="py-2.5 px-3 font-black text-blue-800 font-mono">
-                    {balanceInfo.credit.toLocaleString()}
-                  </td>
-                  <td className="py-2.5 px-3 font-black text-slate-950 font-mono">
-                    {Math.abs(balanceInfo.net).toLocaleString()} {settings.currency}
-                  </td>
-                </tr>
-              </tfoot>
             </table>
-          </div>
-
-          {/* Executive Sign-off Footer (No stamp box) */}
-          <div className="mt-8 pt-4 border-t-2 border-slate-800">
-            <div className="grid grid-cols-2 gap-8 text-center text-xs text-slate-700">
-              <div className="flex flex-col justify-between h-20 border-t-2 border-slate-800 pt-2">
-                <span className="font-bold text-slate-900">المحاسب المسؤول / إعداد الكشف</span>
-                <span className="text-[11px] text-slate-500">
-                  {currentUser?.fullName || 'المسؤول المالي'}
-                </span>
-                <span className="text-[10px] text-slate-400">التوقيع: .......................................</span>
-              </div>
-
-              <div className="flex flex-col justify-between h-20 border-t-2 border-slate-800 pt-2">
-                <span className="font-bold text-slate-900">مصادقة واعتماد الطرف الثاني (العميل/المورد)</span>
-                <span className="text-[11px] text-slate-500">{party.name}</span>
-                <span className="text-[10px] text-slate-400">التوقيع والمصادقة: .......................................</span>
-              </div>
-            </div>
-
-            {/* Legal Notice */}
-            <div className="mt-4 pt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-              <span>تم استخراج كشف الحساب آلياً عبر {settings.companyName} (A4)</span>
-              <span>وقت الطباعة: {new Date().toLocaleString('ar-LY')}</span>
-            </div>
-          </div>
+            <DocSignatures
+              labels={[printStyles.auditorLabel, 'مصادقة صاحب الحساب']}
+              names={[currentUser.fullName, party.name]}
+            />
+            <DocFooter note={settings.statementFooterNote} />
+          </DocPage>
         </div>
 
         {/* Modal Footer (Screen Only) */}

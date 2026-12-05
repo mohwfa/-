@@ -14,7 +14,7 @@ import { EmployeeList } from './components/Employees/EmployeeList';
 import { ReportsView } from './components/Reports/ReportsView';
 import { UserManagement } from './components/Users/UserManagement';
 import { PrintSlipModal } from './components/Print/PrintSlipModal';
-import { CompanySettingsModal } from './components/CompanySettingsModal';
+import { CompanySettingsModal, type SettingsTab } from './components/CompanySettingsModal';
 import { AboutSystemModal } from './components/AboutSystemModal';
 import { LockScreen } from './components/Auth/LockScreen';
 import { Invoice, InvoiceType, Voucher, VoucherType } from './types';
@@ -35,12 +35,12 @@ function MainApp() {
 
   const [isCompanySettingsOpen, setIsCompanySettingsOpen] = useState(false);
   const [companySettingsInitialTab, setCompanySettingsInitialTab] = useState<
-    'general' | 'print' | 'admin' | 'fiscal'
+    SettingsTab
   >('general');
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
 
   const handleOpenCompanySettings = (
-    tab: 'general' | 'print' | 'admin' | 'fiscal' = 'general'
+    tab: SettingsTab = 'general'
   ) => {
     setCompanySettingsInitialTab(tab);
     setIsCompanySettingsOpen(true);
@@ -117,6 +117,7 @@ function MainApp() {
               onPrintInvoice={handlePrintInvoice}
               onPrintVoucher={handlePrintVoucher}
               onNavigateToTab={(tab) => setCurrentTab(tab)}
+              onCustomize={() => handleOpenCompanySettings('dashboard')}
             />
           )}
 

@@ -1,3 +1,4 @@
+import type { SettingsTab } from './CompanySettingsModal';
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import {
@@ -27,7 +28,7 @@ interface HeaderProps {
   onOpenNewVoucher: () => void;
   onNavigateToEmployees?: () => void;
   onNavigateToUsers: () => void;
-  onOpenCompanySettings: (tab?: 'general' | 'print' | 'admin' | 'fiscal') => void;
+  onOpenCompanySettings: (tab?: SettingsTab) => void;
   onOpenAbout: () => void;
 }
 
