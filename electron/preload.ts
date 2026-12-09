@@ -25,4 +25,7 @@ contextBridge.exposeInMainWorld('desktopApi', {
     return () => ipcRenderer.removeListener('update:status', listener);
   },
   restoreBackup: (fileName: string | null) => ipcRenderer.invoke('backup:restore', fileName),
+  getLicenseStatus: () => ipcRenderer.invoke('license:status'),
+  activateLicense: (key: string) => ipcRenderer.invoke('license:activate', key),
+  recordInvoiceForLicense: () => ipcRenderer.invoke('license:recordInvoice'),
 });

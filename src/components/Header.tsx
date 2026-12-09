@@ -2,6 +2,7 @@ import type { SettingsTab } from './CompanySettingsModal';
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { desktopApi } from '../utils/storage';
+import { useLicense } from '../context/LicenseContext';
 import type { InvoiceType, VoucherType } from '../types';
 import {
   Plus,
@@ -25,6 +26,7 @@ import {
   Wallet,
   ArrowDownCircle,
   ArrowUpCircle,
+  KeyRound,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -83,6 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
     settings.theme === 'dark' ||
     (settings.theme === 'system' && typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
 
+  const license = useLicense();
   const addMenu = useDropdown();
   const settingsMenu = useDropdown();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -244,6 +247,11 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
 
                 <MenuDivider />
+                <MenuItem
+                  icon={KeyRound}
+                  label={license.status?.state === 'licensed' ? 'الترخيص (مفعّل)' : 'تفعيل البرنامج'}
+                  onClick={pick(license.openActivation, settingsMenu.setOpen)}
+                />
                 <MenuItem icon={Lock} label="قفل البرنامج" tone="danger" onClick={pick(lockSystem, settingsMenu.setOpen)} />
               </div>
             )}

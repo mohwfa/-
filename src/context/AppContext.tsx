@@ -34,6 +34,7 @@ import {
   zeroOutAccountsAndEntities,
 } from '../utils/fiscalYearHelper';
 import { extractItemLines, isItemUsed } from '../utils/items';
+import { useLicense } from './LicenseContext';
 import { desktopApi, persistBundle, persistItem, saveTextFile, SingleCompanyBundle, StorageKey } from '../utils/storage';
 import {
   computeEmployeeBalance,
@@ -250,6 +251,28 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
 
   // Current logged in user
   const [currentUser, setCurrentUser] = useState<User>(bundle.currentUser);
+
+  // بعد انتهاء الفترة التجريبية دون تفعيل يصبح البرنامج للعرض فقط:
+  // نُسقط صلاحيات الإدخال والتعديل من المستخدم الحالي فتختفي أزرارها في كل الشاشات
+  const { readOnly, recordInvoice } = useLicense();
+  const effectiveUser: User = readOnly
+    ? {
+        ...currentUser,
+        permissions: {
+          ...currentUser.permissions,
+          canManageInvoices: false,
+          canManageVouchers: false,
+          canManageTreasuries: false,
+          canManageParties: false,
+          canManageEmployees: false,
+        },
+      }
+    : currentUser;
+  const blockedByLicense = () => {
+    if (!readOnly) return false;
+    addToast('error', 'البرنامج للعرض فقط', 'انتهت الفترة التجريبية. فعّل البرنامج لمتابعة الإدخال والتعديل.');
+    return true;
+  };
 
   // System Lock State
   const [isLocked, setIsLocked] = useState<boolean>(bundle.isLocked);
@@ -788,10 +811,12 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
     }
 
     addToast('success', 'تم حفظ الفاتورة بنجاح', `رقم الفاتورة: ${newInvoice.invoiceNumber}`);
+    recordInvoice();
     return newInvoice;
   };
 
   const updateInvoice = (id: string, updatedData: Partial<Invoice>) => {
+    if (blockedByLicense()) return;
     setInvoices((prev) =>
       prev.map((inv) => (inv.id === id ? { ...inv, ...updatedData } : inv))
     );
@@ -825,6 +850,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
   };
 
   const deleteInvoice = (id: string) => {
+    if (blockedByLicense()) return;
     setInvoices((prev) => prev.filter((inv) => inv.id !== id));
     setEmployeeTransactions((prev) => prev.filter((tx) => tx.invoiceId !== id));
     addToast('info', 'تم حذف الفاتورة');
@@ -871,6 +897,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
   };
 
   const updateVoucher = (id: string, updatedData: Partial<Voucher>) => {
+    if (blockedByLicense()) return;
     const original = vouchers.find((v) => v.id === id);
     if (!original) return;
     const merged: Voucher = { ...original, ...updatedData };
@@ -904,6 +931,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
   };
 
   const deleteVoucher = (id: string) => {
+    if (blockedByLicense()) return;
     setVouchers((prev) => prev.filter((v) => v.id !== id));
     setEmployeeTransactions((prev) => prev.filter((tx) => tx.voucherId !== id));
     addToast('info', 'تم حذف السند');
@@ -1620,7 +1648,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
         employees,
         employeeTransactions,
         users,
-        currentUser,
+        currentUser: effectiveUser,
         fiscalYears,
         isLocked,
         lockSystem,

@@ -10,3 +10,5 @@ coverage/
 # Electron
 dist-electron/
 release/
+dist-tool/
+*.private.json

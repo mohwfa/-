@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLicense } from '../context/LicenseContext';
 import {
   Info,
   X,
@@ -48,6 +49,7 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
   onOpenBackups,
 }) => {
   const [activeSection, setActiveSection] = useState<'app' | 'howItWorks' | 'tasks' | 'features'>('app');
+  const license = useLicense();
   const [info, setInfo] = useState<{ version: string; dataFile: string; backupDir: string } | null>(null);
   const updateStatus = useUpdateStatus();
 
@@ -233,6 +235,27 @@ export const AboutSystemModal: React.FC<AboutSystemModalProps> = ({
                     الإصدار الحالي: <span className="font-mono font-bold text-slate-900">{info?.version || '—'}</span>
                   </div>
                   {updateText && <div className="text-[11px] text-slate-500">{updateText}</div>}
+                  {license.status?.deviceCode ? (
+                    <div className="text-xs text-slate-600 flex items-center gap-2">
+                      <span>
+                        الترخيص:{' '}
+                        <b className={license.status?.state === 'licensed' ? 'text-emerald-700' : 'text-amber-700'}>
+                          {license.status?.state === 'licensed'
+                            ? 'مفعّل (دائم)'
+                            : license.status?.state === 'trial'
+                            ? `نسخة تجريبية — متبقٍ ${license.status.daysLeft} يوماً أو ${license.status.invoicesLeft} فاتورة`
+                            : 'انتهت التجربة (للعرض فقط)'}
+                        </b>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={license.openActivation}
+                        className="font-bold text-emerald-700 hover:underline cursor-pointer"
+                      >
+                        {license.status?.state === 'licensed' ? 'التفاصيل' : 'تفعيل'}
+                      </button>
+                    </div>
+                  ) : null}
                   {desktopApi && (
                     <div className="flex gap-2 pt-1">
                       <button

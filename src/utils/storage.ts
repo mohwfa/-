@@ -28,6 +28,17 @@ import {
   initialVouchers,
 } from '../data/initialData';
 
+export interface LicenseStatus {
+  state: 'licensed' | 'trial' | 'expired';
+  deviceCode: string;
+  daysLeft: number;
+  invoicesLeft: number;
+  trialDays: number;
+  trialInvoices: number;
+  activatedAt?: string;
+  clockTampered?: boolean;
+}
+
 export interface DesktopApi {
   isDesktop: true;
   loadAll: () => Promise<Record<string, unknown>>;
@@ -46,6 +57,9 @@ export interface DesktopApi {
   installUpdate: () => Promise<void>;
   onUpdateStatus: (cb: (status: UpdateStatus) => void) => () => void;
   restoreBackup: (fileName: string | null) => Promise<{ restored: boolean; error?: string; safetyBackup?: string }>;
+  getLicenseStatus: () => Promise<LicenseStatus>;
+  activateLicense: (key: string) => Promise<{ ok: boolean; status: LicenseStatus }>;
+  recordInvoiceForLicense: () => Promise<LicenseStatus>;
 }
 
 export type UpdateStatus =

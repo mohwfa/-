@@ -14,6 +14,8 @@ import {
   type KvKey,
 } from './db';
 import { setupAutoUpdater } from './updater';
+import { LicenseManager, windowsRegistryStore } from './license';
+import { LICENSE_PUBLIC_KEY } from './licenseKey';
 
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
 
@@ -23,6 +25,9 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 }
 let mainWindow: BrowserWindow | null = null;
 let db: FinanceDatabase | null = null;
+let licenseManager: LicenseManager | null = null;
+const getLicense = () =>
+  (licenseManager ??= new LicenseManager(app.getPath('userData'), LICENSE_PUBLIC_KEY, { stores: [windowsRegistryStore] }));
 
 // تشغيل نسخة واحدة فقط من البرنامج حتى لا تكتب نسختان على نفس قاعدة البيانات
 if (!app.requestSingleInstanceLock()) {
@@ -195,6 +200,11 @@ function registerIpc() {
     fs.mkdirSync(backupDir(), { recursive: true });
     return shell.openPath(backupDir());
   });
+
+  // الترخيص والفترة التجريبية
+  ipcMain.handle('license:status', () => getLicense().status());
+  ipcMain.handle('license:activate', (_e, key: string) => getLicense().activate(String(key || '')));
+  ipcMain.handle('license:recordInvoice', () => getLicense().recordInvoice());
 
   ipcMain.handle('backup:list', () => listBackups(backupDir()));
 

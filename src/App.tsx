@@ -20,6 +20,8 @@ import { AboutSystemModal } from './components/AboutSystemModal';
 import { LockScreen } from './components/Auth/LockScreen';
 import { SetupWizard } from './components/Setup/SetupWizard';
 import { UpdateBanner } from './components/UpdateBanner';
+import { LicenseProvider } from './context/LicenseContext';
+import { LicenseBanner, ActivationModal } from './components/License/LicenseUI';
 import { useBrandTheme, useThemeMode } from './utils/brandTheme';
 import { BackupRestoreModal } from './components/Settings/BackupRestoreModal';
 import { Invoice, InvoiceType, Voucher, VoucherType } from './types';
@@ -114,6 +116,7 @@ function MainApp() {
 
   return (
     <div className="min-h-screen bg-slate-100/70 text-slate-800 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
+      <LicenseBanner />
       <UpdateBanner />
       <Header
         onOpenNewInvoice={handleOpenNewInvoice}
@@ -226,6 +229,7 @@ function MainApp() {
         onOpenBackups={() => setIsBackupsOpen(true)}
       />
 
+      <ActivationModal />
       <LockScreen />
       <ToastContainer />
     </div>
@@ -234,8 +238,10 @@ function MainApp() {
 
 export default function App({ initialBundle }: { initialBundle: SingleCompanyBundle }) {
   return (
-    <AppProvider initialBundle={initialBundle}>
-      <MainApp />
-    </AppProvider>
+    <LicenseProvider>
+      <AppProvider initialBundle={initialBundle}>
+        <MainApp />
+      </AppProvider>
+    </LicenseProvider>
   );
 }
