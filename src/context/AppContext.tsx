@@ -6,6 +6,7 @@ import {
   EmployeeTransaction,
   Invoice,
   Party,
+  Item,
   PaymentMethod,
   Treasury,
   TreasuryTransfer,
@@ -20,6 +21,7 @@ import {
   initialEmployeeTransactions,
   initialInvoices,
   initialParties,
+  initialItems,
   initialTreasuries,
   initialUsers,
   initialVouchers,
@@ -31,6 +33,7 @@ import {
   createFiscalYearArchive,
   zeroOutAccountsAndEntities,
 } from '../utils/fiscalYearHelper';
+import { extractItemLines, isItemUsed } from '../utils/items';
 import { desktopApi, persistBundle, persistItem, saveTextFile, SingleCompanyBundle, StorageKey } from '../utils/storage';
 import {
   computeEmployeeBalance,
@@ -64,6 +67,7 @@ interface AppContextType {
   // Data
   settings: CompanySettings;
   parties: Party[];
+  items: Item[];
   treasuries: Treasury[];
   transfers: TreasuryTransfer[];
   invoices: Invoice[];
@@ -130,6 +134,11 @@ interface AppContextType {
   transferBetweenTreasuries: (fromId: string, toId: string, amount: number, notes?: string, date?: string) => void;
   directTreasuryAction: (treasuryId: string, type: 'deposit' | 'withdrawal', amount: number, notes: string, date?: string) => void;
   
+  // Items (الأصناف)
+  addItem: (item: Omit<Item, 'id' | 'createdAt'>) => Item;
+  updateItem: (id: string, item: Partial<Item>) => void;
+  deleteItem: (id: string) => boolean;
+
   // Parties
   addParty: (party: Omit<Party, 'id' | 'createdAt'>) => Party;
   updateParty: (id: string, party: Partial<Party>) => void;
@@ -213,6 +222,9 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
   // Parties
   const [parties, setParties] = useState<Party[]>(bundle.parties);
 
+  // Items
+  const [items, setItems] = useState<Item[]>(bundle.items || []);
+
   // Treasuries
   const [treasuries, setTreasuries] = useState<Treasury[]>(bundle.treasuries);
 
@@ -265,6 +277,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
   usePersist('currentUser', currentUser, onPersistError);
   usePersist('isLocked', isLocked, onPersistError);
   usePersist('fiscal_years', fiscalYears, onPersistError);
+  usePersist('items', items, onPersistError);
 
   const ledger: LedgerData = { invoices, vouchers, transfers, employeeTransactions };
 
@@ -1017,6 +1030,42 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
   };
 
   // Actions: Parties
+  const addItem = (data: Omit<Item, 'id' | 'createdAt'>): Item => {
+    const newItem: Item = {
+      ...data,
+      name: data.name.trim(),
+      id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      createdAt: new Date().toISOString(),
+    };
+    setItems((prev) => [...prev, newItem]);
+    return newItem;
+  };
+
+  const updateItem = (id: string, data: Partial<Item>) => {
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...data } : i)));
+    // تحديث اسم الصنف في أسطر الفواتير المرتبطة به ليبقى السجل متسقاً
+    if (data.name) {
+      const name = data.name.trim();
+      setInvoices((prev) =>
+        prev.map((inv) =>
+          inv.manualItems?.some((r) => r.itemId === id)
+            ? { ...inv, manualItems: inv.manualItems.map((r) => (r.itemId === id ? { ...r, name } : r)) }
+            : inv
+        )
+      );
+    }
+  };
+
+  const deleteItem = (id: string): boolean => {
+    if (isItemUsed(invoices, id)) {
+      addToast('error', 'لا يمكن حذف هذا الصنف', 'الصنف مستخدم في فواتير مسجلة. يمكنك تعديل اسمه بدلاً من حذفه.');
+      return false;
+    }
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    addToast('info', 'تم حذف الصنف');
+    return true;
+  };
+
   const addParty = (data: Omit<Party, 'id' | 'createdAt'>): Party => {
     const newParty: Party = {
       ...data,
@@ -1306,6 +1355,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
       exportedAt: new Date().toISOString(),
       settings,
       parties,
+      items,
       treasuries,
       transfers,
       invoices,
@@ -1341,7 +1391,8 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
         !isArr(data.employees) ||
         !isArr(data.employeeTransactions) ||
         !isArr(data.users) ||
-        !isArr(data.fiscalYears)
+        !isArr(data.fiscalYears) ||
+        !isArr(data.items)
       ) {
         throw new Error('ملف غير صالح');
       }
@@ -1357,6 +1408,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
       setEmployees(data.employees || []);
       setEmployeeTransactions(data.employeeTransactions || []);
       setFiscalYears(data.fiscalYears || []);
+      setItems(data.items || []);
       if (Array.isArray(data.users) && data.users.length > 0) {
         setUsers(data.users);
         // المستخدم الحالي يجب أن يكون من المستخدمين المستوردين وبصلاحياتهم المستوردة
@@ -1389,6 +1441,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
     setUsers(initialUsers);
     setCurrentUser(initialUsers[0]);
     setFiscalYears([]);
+    setItems(initialItems);
     setIsLocked(false);
     addToast('info', 'تمت إعادة ضبط البيانات إلى القيم التجريبية الافتراضية');
   };
@@ -1407,6 +1460,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
     setUsers(b.users);
     setCurrentUser(b.currentUser);
     setFiscalYears(b.fiscalYears);
+    setItems(b.items || []);
     setIsLocked(false);
   };
 
@@ -1453,6 +1507,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
       getTreasuryBalance: closedTreasuryBalance,
       getEmployeeBalance: closedEmployeeBalance,
     });
+    archive.itemLines = extractItemLines(closed.invoices);
 
     // 3. Save to Fiscal Years Archive
     setFiscalYears((prev) => [archive, ...prev.filter((y) => y.year !== params.yearToClose)]);
@@ -1540,6 +1595,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
       setParties([cleanCashParty]);
       setTreasuries([cleanMainTreasury]);
       setEmployees([]);
+      setItems([]);
       setInvoices([]);
       setVouchers([]);
       setTransfers([]);
@@ -1553,6 +1609,10 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
       value={{
         settings,
         parties,
+        items,
+        addItem,
+        updateItem,
+        deleteItem,
         treasuries,
         transfers,
         invoices,

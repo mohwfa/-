@@ -23,6 +23,7 @@
 :root.dark .bg-emerald-50 { background-color: color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e); }
 :root.dark .bg-emerald-50\/20 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e) 20%, transparent); }
 :root.dark .bg-emerald-50\/30 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e) 30%, transparent); }
+:root.dark .bg-emerald-50\/40 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e) 40%, transparent); }
 :root.dark .bg-emerald-50\/50 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e) 50%, transparent); }
 :root.dark .bg-emerald-50\/60 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e) 60%, transparent); }
 :root.dark .bg-emerald-50\/70 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e) 70%, transparent); }
@@ -110,6 +111,7 @@
 :root.dark .hover\:bg-slate-200\/70:hover { background-color: color-mix(in srgb, #1e293b 70%, transparent); }
 :root.dark .hover\:bg-slate-50:hover { background-color: #0f182a; }
 :root.dark .hover\:bg-slate-50\/50:hover { background-color: color-mix(in srgb, #0f182a 50%, transparent); }
+:root.dark .hover\:bg-slate-50\/70:hover { background-color: color-mix(in srgb, #0f182a 70%, transparent); }
 :root.dark .hover\:bg-slate-50\/80:hover { background-color: color-mix(in srgb, #0f182a 80%, transparent); }
 :root.dark .hover\:bg-slate-50\/90:hover { background-color: color-mix(in srgb, #0f182a 90%, transparent); }
 :root.dark .hover\:bg-slate-800:hover { background-color: #475569; }

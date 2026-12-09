@@ -18,6 +18,7 @@ export const COLLECTIONS = [
   'emp_tx',
   'users',
   'fiscal_years',
+  'items',
 ] as const;
 
 export const KV_KEYS = ['settings', 'currentUser', 'isLocked'] as const;

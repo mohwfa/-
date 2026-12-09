@@ -37,6 +37,38 @@ export interface InvoiceManualItem {
   quantity?: string;
   unitPrice?: string;
   totalPrice: string;
+  /** الصنف المرتبط من قائمة الأصناف (اختياري؛ السطر قد يكون نصاً حراً) */
+  itemId?: string;
+  /** وحدة القياس: قطعة، متر، كرتونة... */
+  unit?: string;
+}
+
+/** أين يظهر الصنف: في المبيعات أو المشتريات أو كليهما */
+export type ItemUsage = 'sale' | 'purchase' | 'both';
+
+/** صنف في القائمة (بدون مخزون أو كميات) */
+export interface Item {
+  id: string;
+  name: string;
+  unit: string;
+  usage: ItemUsage;
+  notes?: string;
+  createdAt: string;
+}
+
+/** سطر صنف مستخرج من فاتورة، يُستخدم لسجل الأسعار والتقارير */
+export interface ItemLine {
+  itemId: string;
+  itemName: string;
+  invoiceNumber: string;
+  type: InvoiceType;
+  partyId: string;
+  partyName: string;
+  date: string;
+  quantity: number;
+  unit?: string;
+  unitPrice: number;
+  total: number;
 }
 
 export interface Invoice {
@@ -238,6 +270,8 @@ export interface CompanySettings {
   dashboardWidgets?: Partial<Record<DashboardWidgetKey, boolean>>;
   /** إظهار قسم الموظفين في القائمة الجانبية (افتراضياً ظاهر) */
   showEmployees?: boolean;
+  /** وحدات القياس المتاحة للأصناف */
+  units?: string[];
 
   // false عند أول تشغيل حتى يكتمل معالج الإعداد (غير موجود في النسخ السابقة = مكتمل)
   setupCompleted?: boolean;
@@ -273,6 +307,8 @@ export interface FiscalYearArchive {
   closedAt: string; // ISO date string
   closedBy: string; // Name of accountant/admin who closed the year
   notes?: string;
+  /** أسطر الأصناف لفواتير السنة المغلقة، للحفاظ على سجل الأسعار والتقارير */
+  itemLines?: ItemLine[];
 
   // ملخص الأداء المالي النهائي للسنة المغلقة
   financialSummary: {

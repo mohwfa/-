@@ -11,6 +11,7 @@ import { VoucherModal } from './components/Vouchers/VoucherModal';
 import { TreasuryList } from './components/Treasuries/TreasuryList';
 import { PartyList } from './components/Parties/PartyList';
 import { EmployeeList } from './components/Employees/EmployeeList';
+import { ItemList } from './components/Items/ItemList';
 import { ReportsView } from './components/Reports/ReportsView';
 import { UserManagement } from './components/Users/UserManagement';
 import { PrintSlipModal } from './components/Print/PrintSlipModal';
@@ -154,6 +155,8 @@ function MainApp() {
               onPrintVoucher={handlePrintVoucher}
             />
           )}
+
+          {currentTab === 'items' && <ItemList />}
 
           {currentTab === 'treasuries' && <TreasuryList />}
 

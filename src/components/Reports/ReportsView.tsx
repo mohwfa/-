@@ -14,6 +14,7 @@ import {
   Users2,
   Landmark,
   UserSquare2,
+  Package,
   Building,
   ExternalLink,
 } from 'lucide-react';
@@ -37,9 +38,11 @@ import { Party, Treasury, Employee } from '../../types';
 import { PartyStatementModal } from '../Parties/PartyStatementModal';
 import { TreasuryStatementModal } from '../Treasuries/TreasuryStatementModal';
 import { EmployeeStatementModal } from '../Employees/EmployeeStatementModal';
+import { ItemsReportScreen, ItemsReportPrint, itemsReportCsv, useItemsReport } from './ItemsReport';
 
-const REPORT_PRINT_TITLES: Record<'pnl' | 'parties' | 'treasuries' | 'employees', string> = {
+const REPORT_PRINT_TITLES: Record<'pnl' | 'items' | 'parties' | 'treasuries' | 'employees', string> = {
   pnl: 'تقرير الأرباح والخسائر',
+  items: 'تقرير الأصناف',
   parties: 'أرصدة العملاء والموردين',
   treasuries: 'أرصدة الخزائن والمصارف',
   employees: 'مستحقات الموظفين',
@@ -101,7 +104,8 @@ export const ReportsView: React.FC = () => {
   const [startDate, setStartDate] = useState(currentMonthStart);
   const [endDate, setEndDate] = useState(todayStr);
 
-  const [activeReportTab, setActiveReportTab] = useState<'pnl' | 'parties' | 'treasuries' | 'employees'>('pnl');
+  const [activeReportTab, setActiveReportTab] = useState<'pnl' | 'items' | 'parties' | 'treasuries' | 'employees'>('pnl');
+  const itemsReport = useItemsReport(startDate, endDate);
 
   // Set date ranges when preset changes
   const handlePresetChange = (preset: typeof periodPreset) => {
@@ -242,6 +246,8 @@ export const ReportsView: React.FC = () => {
     switch (activeReportTab) {
       case 'pnl':
         return 'تقرير الأرباح والخسائر والتحليل المالي التشغيلي';
+      case 'items':
+        return 'تقرير الأصناف الأكثر مبيعاً وأسعار الشراء';
       case 'parties':
         return 'كشف وميزان مراجعة أرصدة العملاء والموردين الشامل';
       case 'treasuries':
@@ -275,6 +281,10 @@ export const ReportsView: React.FC = () => {
           inv.type === 'sale' ? 'مبيعات' : inv.type === 'purchase' ? 'مشتريات' : 'مصروف'
         }","${inv.partyName}","${inv.date}",${inv.totalAmount},${inv.paidAmount},${inv.totalAmount - inv.paidAmount}\n`;
       });
+    } else if (activeReportTab === 'items') {
+      csvContent += `تقرير الأصناف الأكثر مبيعاً - ${settings.companyName}\n`;
+      csvContent += `الفترة من,${startDate},إلى,${endDate}\n\n`;
+      csvContent += itemsReportCsv(itemsReport.top, settings.currency);
     } else if (activeReportTab === 'parties') {
       csvContent += `كشف أرصدة العملاء والموردين - ${settings.companyName}\n`;
       csvContent += `حتى تاريخ,${endDate}\n\n`;
@@ -519,6 +529,18 @@ export const ReportsView: React.FC = () => {
         >
           <TrendingUp className="w-4 h-4" />
           <span>المبيعات، المشتريات، والأرباح</span>
+        </button>
+
+        <button
+          onClick={() => setActiveReportTab('items')}
+          className={`px-4 py-2 rounded-xl flex items-center gap-2 transition-all ${
+            activeReportTab === 'items'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Package className="w-4 h-4" />
+          <span>الأصناف</span>
         </button>
 
         <button
@@ -833,6 +855,8 @@ export const ReportsView: React.FC = () => {
         TAB 2: PARTIES (CUSTOMERS & SUPPLIERS) REPORT
         ====================================================================
       */}
+      {activeReportTab === 'items' && <ItemsReportScreen startDate={startDate} endDate={endDate} />}
+
       {activeReportTab === 'parties' && (
         <div className="space-y-5">
           {/* Summary KPI Cards */}
@@ -1249,7 +1273,7 @@ export const ReportsView: React.FC = () => {
             settings={settings}
             title={REPORT_PRINT_TITLES[activeReportTab]}
             meta={[
-              activeReportTab === 'pnl'
+              activeReportTab === 'pnl' || activeReportTab === 'items'
                 ? {
                     label: 'الفترة',
                     value: (
@@ -1366,6 +1390,8 @@ export const ReportsView: React.FC = () => {
               </table>
             </>
           )}
+
+          {activeReportTab === 'items' && <ItemsReportPrint startDate={startDate} endDate={endDate} />}
 
           {activeReportTab === 'parties' && (
             <>

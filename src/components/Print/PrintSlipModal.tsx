@@ -172,7 +172,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({
               .map(
                 (it, i) =>
                   `- ${it.serial || i + 1}: ${it.name}${
-                    it.quantity ? ` | الكمية: ${it.quantity}` : ''
+                    it.quantity ? ` | الكمية: ${it.quantity}${it.unit ? ' ' + it.unit : ''}` : ''
                   }${it.unitPrice ? ` | سعر الوحدة: ${it.unitPrice}` : ''} (${it.totalPrice})`
               )
               .join('\n')}`
@@ -634,7 +634,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
                       <tr>
                         <th className="c" style={{ width: 44 }}>#</th>
                         <th>الصنف / البيان</th>
-                        <th className="n" style={{ width: 70 }}>الكمية</th>
+                        <th className="n" style={{ width: 90 }}>الكمية</th>
                         <th className="n" style={{ width: 100 }}>سعر الوحدة</th>
                         <th className="n" style={{ width: 110 }}>الإجمالي</th>
                       </tr>
@@ -644,7 +644,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
                         <tr key={idx}>
                           <td className="c"><Num>{row.serial || idx + 1}</Num></td>
                           <td>{row.name}</td>
-                          <td className="n"><Num>{row.quantity}</Num></td>
+                          <td className="n"><Num>{row.quantity}</Num>{row.quantity && row.unit ? ` ${row.unit}` : ''}</td>
                           <td className="n"><Num>{row.unitPrice ? formatMoney(row.unitPrice) : ''}</Num></td>
                           <td className="n"><Num>{row.totalPrice ? formatMoney(row.totalPrice) : ''}</Num></td>
                         </tr>

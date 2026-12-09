@@ -8,11 +8,13 @@ import {
   Users2,
   UserSquare2,
   BarChart3,
+  Package,
 } from 'lucide-react';
 
 export type TabType =
   | 'dashboard'
   | 'invoices'
+  | 'items'
   | 'vouchers'
   | 'treasuries'
   | 'parties'
@@ -34,6 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
   const navItems = [
     { id: 'dashboard' as TabType, label: 'الرئيسية', hint: 'نظرة سريعة على اليوم', icon: LayoutDashboard, allowed: perms.canViewDashboard },
     { id: 'invoices' as TabType, label: 'الفواتير', hint: 'المبيعات والمشتريات والمصروفات', icon: Receipt, allowed: true },
+    { id: 'items' as TabType, label: 'الأصناف', hint: 'أصناف البيع والشراء وأسعارها', icon: Package, allowed: true },
     { id: 'vouchers' as TabType, label: 'القبض والدفع', hint: 'سندات القبض والصرف', icon: FileCheck2, allowed: true },
     { id: 'parties' as TabType, label: 'الزبائن والموردون', hint: 'من لهم ومن عليهم', icon: Users2, allowed: true },
     { id: 'treasuries' as TabType, label: 'الخزينة والمصارف', hint: 'السيولة والسحب والإيداع', icon: Landmark, allowed: true },

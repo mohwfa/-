@@ -48,13 +48,18 @@ export const sanitizeManualItems = (
   items: InvoiceManualItem[] = []
 ): InvoiceManualItem[] => {
   return items
-    .map((item) => ({
-      serial: (item.serial || '').trim(),
-      name: (item.name || '').trim(),
-      quantity: (item.quantity || '').trim(),
-      unitPrice: (item.unitPrice || '').trim(),
-      totalPrice: (item.totalPrice || '').trim(),
-    }))
+    .map((item) => {
+      const row: InvoiceManualItem = {
+        serial: (item.serial || '').trim(),
+        name: (item.name || '').trim(),
+        quantity: (item.quantity || '').trim(),
+        unitPrice: (item.unitPrice || '').trim(),
+        totalPrice: (item.totalPrice || '').trim(),
+      };
+      if (item.itemId) row.itemId = item.itemId;
+      if (item.unit && item.unit.trim()) row.unit = item.unit.trim();
+      return row;
+    })
     .filter(
       (item) =>
         item.serial !== '' ||

@@ -1,4 +1,12 @@
-import { CompanySettings, Employee, EmployeeTransaction, Invoice, Party, Treasury, User, Voucher } from '../types';
+import { CompanySettings, Employee, EmployeeTransaction, Invoice, Item, Party, Treasury, User, Voucher } from '../types';
+
+export const initialItems: Item[] = [
+  { id: 'item_cement', name: 'أسمنت', unit: 'كيس', usage: 'both', createdAt: '2026-01-01' },
+  { id: 'item_tiles', name: 'بلاط سيراميك 60×60', unit: 'متر مربع', usage: 'both', createdAt: '2026-01-01' },
+  { id: 'item_pipe', name: 'أنابيب PVC', unit: 'متر', usage: 'both', createdAt: '2026-01-01' },
+  { id: 'item_paint', name: 'دهان داخلي', unit: 'علبة', usage: 'sale', createdAt: '2026-01-01' },
+  { id: 'item_install', name: 'تركيب وتشطيب', unit: 'متر مربع', usage: 'sale', createdAt: '2026-01-01' },
+];
 
 export const initialCompanySettings: CompanySettings = {
   companyName: 'مؤسسة الأفق للتجارة والخدمات',
@@ -182,6 +190,10 @@ export const initialEmployees: Employee[] = [
 export const initialInvoices: Invoice[] = [
   {
     id: 'inv_1',
+    manualItems: [
+      { serial: '1', itemId: 'item_tiles', name: 'بلاط سيراميك 60×60', unit: 'متر مربع', quantity: '60', unitPrice: '55', totalPrice: '3300' },
+      { serial: '2', itemId: 'item_install', name: 'تركيب وتشطيب', unit: 'متر مربع', quantity: '60', unitPrice: '25', totalPrice: '1500' },
+    ],
     invoiceNumber: 'INV-1042',
     type: 'sale',
     partyId: 'party_1',
@@ -204,6 +216,9 @@ export const initialInvoices: Invoice[] = [
   },
   {
     id: 'inv_2',
+    manualItems: [
+      { serial: '1', itemId: 'item_cement', name: 'أسمنت', unit: 'كيس', quantity: '10', unitPrice: '65', totalPrice: '650' },
+    ],
     invoiceNumber: 'INV-1043',
     type: 'sale',
     partyId: 'party_cash',
@@ -221,6 +236,10 @@ export const initialInvoices: Invoice[] = [
   },
   {
     id: 'inv_3',
+    manualItems: [
+      { serial: '1', itemId: 'item_cement', name: 'أسمنت', unit: 'كيس', quantity: '60', unitPrice: '52', totalPrice: '3120' },
+      { serial: '2', itemId: 'item_tiles', name: 'بلاط سيراميك 60×60', unit: 'متر مربع', quantity: '100', unitPrice: '40.8', totalPrice: '4079' },
+    ],
     invoiceNumber: 'PUR-891',
     type: 'purchase',
     partyId: 'party_2',
@@ -254,6 +273,10 @@ export const initialInvoices: Invoice[] = [
   },
   {
     id: 'inv_5',
+    manualItems: [
+      { serial: '1', itemId: 'item_pipe', name: 'أنابيب PVC', unit: 'متر', quantity: '200', unitPrice: '8', totalPrice: '1600' },
+      { serial: '2', itemId: 'item_paint', name: 'دهان داخلي', unit: 'علبة', quantity: '15', unitPrice: '100', totalPrice: '1500' },
+    ],
     invoiceNumber: 'INV-1044',
     type: 'sale',
     partyId: 'party_3',
