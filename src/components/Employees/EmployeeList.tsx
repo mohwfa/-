@@ -107,13 +107,10 @@ export const EmployeeList: React.FC = () => {
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <UserSquare2 className="w-6 h-6 text-amber-600" />
-            <span>قسم حسابات وبطاقات الموظفين</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <UserSquare2 className="w-6 h-6 text-slate-400" />
+            <span>الموظفون</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            إدارة بطاقات الموظفين، الحالات الوظيفية (نشط / إجازة بدون راتب / موقوف)، إثبات الرواتب وترصيدها وصرفها بسندات الصرف
-          </p>
         </div>
 
         {currentUser.permissions.canManageEmployees && (
@@ -132,31 +129,31 @@ export const EmployeeList: React.FC = () => {
 
       {/* Aggregate Balance Cards (Matching Party style) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-4 rounded-2xl bg-white border border-amber-200 shadow-2xs bg-amber-50/20">
-          <span className="text-[11px] font-bold text-amber-800 block mb-1">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <span className="text-sm text-slate-500 block mb-1">
             إجمالي المستحقات المثبتة (رواتب + نسب + مكافآت)
           </span>
-          <div className="text-xl font-black text-amber-950">
+          <div className="text-xl font-black text-slate-900">
             {totals.totalEntitlements.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
           <span className="text-[10px] text-amber-700/80 mt-0.5 block">الرواتب والعمولات المترصدة للموظفين</span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-purple-200 shadow-2xs bg-purple-50/20">
-          <span className="text-[11px] font-bold text-purple-800 block mb-1">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <span className="text-sm text-slate-500 block mb-1">
             إجمالي ما تم صرفه (سندات صرف الرواتب والسلف)
           </span>
-          <div className="text-xl font-black text-purple-950">
+          <div className="text-xl font-black text-slate-900">
             {totals.totalPaidAndDeducted.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
           <span className="text-[10px] text-purple-700/80 mt-0.5 block">المبالغ المدفوعة فعلياً من الخزائن</span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-emerald-200 shadow-2xs bg-emerald-50/20">
-          <span className="text-[11px] font-bold text-emerald-800 block mb-1">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <span className="text-sm text-slate-500 block mb-1">
             الصافي المتبقي في ذمة المنشأة للموظفين
           </span>
-          <div className="text-xl font-black text-emerald-950">
+          <div className="text-xl font-black text-slate-900">
             {totals.totalNetRemaining.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
           <span className="text-[10px] text-emerald-700/80 mt-0.5 block">مستحقات معلقة جاهزة للصرف بسندات</span>

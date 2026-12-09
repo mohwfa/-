@@ -236,6 +236,8 @@ export interface CompanySettings {
 
   // تخصيص الشاشة الرئيسية
   dashboardWidgets?: Partial<Record<DashboardWidgetKey, boolean>>;
+  /** إظهار قسم الموظفين في القائمة الجانبية (افتراضياً ظاهر) */
+  showEmployees?: boolean;
 
   // false عند أول تشغيل حتى يكتمل معالج الإعداد (غير موجود في النسخ السابقة = مكتمل)
   setupCompleted?: boolean;

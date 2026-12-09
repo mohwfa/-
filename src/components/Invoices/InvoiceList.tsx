@@ -83,13 +83,10 @@ export const InvoiceList: React.FC<InvoiceListProps> = ({
       {/* Top Banner & Stats */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <Receipt className="w-6 h-6 text-emerald-600" />
-            <span>سجل الفواتير اليومية الورقية</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <Receipt className="w-6 h-6 text-slate-400" />
+            <span>الفواتير</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            إدخال وتتبع قيم الفواتير الورقية لمبيعات ومشتريات ومصروفات المنشأة دون تفاصيل الأصناف
-          </p>
         </div>
 
         {currentUser.permissions.canManageInvoices && (
@@ -98,7 +95,7 @@ export const InvoiceList: React.FC<InvoiceListProps> = ({
             className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/30 transition-all active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>إدخال فاتورة ورقية جديدة</span>
+            <span>فاتورة جديدة</span>
           </button>
         )}
       </div>
@@ -106,32 +103,29 @@ export const InvoiceList: React.FC<InvoiceListProps> = ({
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <span className="text-[11px] font-bold text-emerald-700 block mb-1">إجمالي المبيعات</span>
+          <span className="text-sm text-slate-500 block mb-1">المبيعات</span>
           <div className="text-lg font-black text-slate-900">
             {stats.sales.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <span className="text-[11px] font-bold text-blue-700 block mb-1">إجمالي المشتريات</span>
+          <span className="text-sm text-slate-500 block mb-1">المشتريات</span>
           <div className="text-lg font-black text-slate-900">
             {stats.purchases.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <span className="text-[11px] font-bold text-rose-700 block mb-1">إجمالي المصروفات</span>
+          <span className="text-sm text-slate-500 block mb-1">المصروفات</span>
           <div className="text-lg font-black text-slate-900">
             {stats.expenses.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-amber-200 shadow-2xs bg-amber-50/30">
-          <span className="text-[11px] font-bold text-amber-800 block mb-1 flex items-center gap-1">
-            <Percent className="w-3.5 h-3.5 text-amber-600" />
-            عمولات ونسب الموظفين
-          </span>
-          <div className="text-lg font-black text-amber-950">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <span className="text-sm text-slate-500 block mb-1">عمولات الموظفين</span>
+          <div className="text-lg font-black text-slate-900">
             {stats.commissions.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
         </div>
@@ -217,7 +211,7 @@ export const InvoiceList: React.FC<InvoiceListProps> = ({
           <div className="p-12 text-center text-slate-500 text-xs sm:text-sm">
             <Receipt className="w-12 h-12 text-slate-300 mx-auto mb-3" />
             <p className="font-bold text-slate-700">لا توجد فواتير مطابقة لبحثك</p>
-            <p className="text-slate-400 mt-1">يمكنك إدخال فاتورة ورقية جديدة بالضغط على الزر أعلاه</p>
+            <p className="text-slate-400 mt-1">أضف فاتورة من زر «فاتورة جديدة»</p>
           </div>
         ) : (
           <div className="overflow-x-auto">

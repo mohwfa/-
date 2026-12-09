@@ -115,9 +115,8 @@ function MainApp() {
     <div className="min-h-screen bg-slate-100/70 text-slate-800 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
       <UpdateBanner />
       <Header
-        onOpenNewInvoice={() => handleOpenNewInvoice('sale')}
-        onOpenNewVoucher={() => handleOpenNewVoucher('receipt')}
-        onNavigateToEmployees={() => setCurrentTab('employees')}
+        onOpenNewInvoice={handleOpenNewInvoice}
+        onOpenNewVoucher={handleOpenNewVoucher}
         onNavigateToUsers={() => setCurrentTab('users')}
         onOpenCompanySettings={handleOpenCompanySettings}
         onOpenAbout={() => setIsAboutModalOpen(true)}

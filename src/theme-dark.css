@@ -10,15 +10,12 @@
 :root.dark .bg-amber-100\/70 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 16%, #131c2e) 70%, transparent); }
 :root.dark .bg-amber-100\/80 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 16%, #131c2e) 80%, transparent); }
 :root.dark .bg-amber-50 { background-color: color-mix(in oklch, var(--color-amber-500) 10%, #131c2e); }
-:root.dark .bg-amber-50\/20 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 10%, #131c2e) 20%, transparent); }
 :root.dark .bg-amber-50\/30 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 10%, #131c2e) 30%, transparent); }
 :root.dark .bg-amber-50\/40 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 10%, #131c2e) 40%, transparent); }
-:root.dark .bg-amber-50\/60 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 10%, #131c2e) 60%, transparent); }
 :root.dark .bg-amber-50\/70 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 10%, #131c2e) 70%, transparent); }
 :root.dark .bg-amber-50\/80 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 10%, #131c2e) 80%, transparent); }
 :root.dark .bg-blue-100 { background-color: color-mix(in oklch, var(--color-blue-500) 16%, #131c2e); }
 :root.dark .bg-blue-50 { background-color: color-mix(in oklch, var(--color-blue-500) 10%, #131c2e); }
-:root.dark .bg-blue-50\/20 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-blue-500) 10%, #131c2e) 20%, transparent); }
 :root.dark .bg-blue-50\/30 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-blue-500) 10%, #131c2e) 30%, transparent); }
 :root.dark .bg-blue-50\/70 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-blue-500) 10%, #131c2e) 70%, transparent); }
 :root.dark .bg-blue-50\/80 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-blue-500) 10%, #131c2e) 80%, transparent); }
@@ -36,10 +33,8 @@
 :root.dark .bg-orange-50 { background-color: color-mix(in oklch, var(--color-orange-500) 10%, #131c2e); }
 :root.dark .bg-purple-100 { background-color: color-mix(in oklch, var(--color-purple-500) 16%, #131c2e); }
 :root.dark .bg-purple-50 { background-color: color-mix(in oklch, var(--color-purple-500) 10%, #131c2e); }
-:root.dark .bg-purple-50\/20 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-purple-500) 10%, #131c2e) 20%, transparent); }
 :root.dark .bg-rose-100 { background-color: color-mix(in oklch, var(--color-rose-500) 16%, #131c2e); }
 :root.dark .bg-rose-50 { background-color: color-mix(in oklch, var(--color-rose-500) 10%, #131c2e); }
-:root.dark .bg-rose-50\/20 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-rose-500) 10%, #131c2e) 20%, transparent); }
 :root.dark .bg-rose-50\/50 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-rose-500) 10%, #131c2e) 50%, transparent); }
 :root.dark .bg-rose-50\/60 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-rose-500) 10%, #131c2e) 60%, transparent); }
 :root.dark .bg-rose-50\/70 { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-rose-500) 10%, #131c2e) 70%, transparent); }
@@ -73,7 +68,6 @@
 :root.dark .border-blue-200 { border-color: color-mix(in oklch, var(--color-blue-500) 32%, #131c2e); }
 :root.dark .border-emerald-100 { border-color: color-mix(in oklch, var(--color-emerald-500) 22%, #131c2e); }
 :root.dark .border-emerald-200 { border-color: color-mix(in oklch, var(--color-emerald-500) 32%, #131c2e); }
-:root.dark .border-emerald-200\/90 { border-color: color-mix(in srgb, color-mix(in oklch, var(--color-emerald-500) 32%, #131c2e) 90%, transparent); }
 :root.dark .border-emerald-300 { border-color: color-mix(in oklch, var(--color-emerald-500) 45%, #131c2e); }
 :root.dark .border-indigo-200 { border-color: color-mix(in oklch, var(--color-indigo-500) 32%, #131c2e); }
 :root.dark .border-purple-200 { border-color: color-mix(in oklch, var(--color-purple-500) 32%, #131c2e); }
@@ -85,24 +79,17 @@
 :root.dark .border-slate-200\/80 { border-color: color-mix(in srgb, #263248 80%, transparent); }
 :root.dark .border-slate-200\/90 { border-color: color-mix(in srgb, #263248 90%, transparent); }
 :root.dark .border-slate-300 { border-color: #334155; }
-:root.dark .border-teal-100 { border-color: color-mix(in oklch, var(--color-teal-500) 22%, #131c2e); }
 :root.dark .border-teal-200 { border-color: color-mix(in oklch, var(--color-teal-500) 32%, #131c2e); }
 :root.dark .border-teal-300 { border-color: color-mix(in oklch, var(--color-teal-500) 45%, #131c2e); }
 :root.dark .divide-slate-100 > :not(:last-child) { border-color: #1e293b; }
 :root.dark .divide-slate-200 > :not(:last-child) { border-color: #263248; }
 :root.dark .focus\:bg-white:focus { background-color: #131c2e; }
-:root.dark .from-amber-50\/70 { --tw-gradient-from: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 10%, #131c2e) 70%, transparent); }
 :root.dark .from-emerald-50 { --tw-gradient-from: color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e); }
 :root.dark .from-rose-50 { --tw-gradient-from: color-mix(in oklch, var(--color-rose-500) 10%, #131c2e); }
 :root.dark .from-slate-100 { --tw-gradient-from: #0b1220; }
 :root.dark .from-teal-50 { --tw-gradient-from: color-mix(in oklch, var(--color-teal-500) 10%, #131c2e); }
-:root.dark .group:hover .group-hover\:bg-emerald-200 { background-color: color-mix(in oklch, var(--color-emerald-500) 26%, #131c2e); }
-:root.dark .group:hover .group-hover\:text-emerald-600 { color: var(--color-emerald-400); }
 :root.dark .group:hover .group-hover\:text-emerald-700 { color: var(--color-emerald-400); }
-:root.dark .group:hover .group-hover\:text-emerald-800 { color: var(--color-emerald-300); }
-:root.dark .group:hover .group-hover\:text-emerald-900 { color: var(--color-emerald-200); }
 :root.dark .hover\:bg-amber-100:hover { background-color: color-mix(in oklch, var(--color-amber-500) 16%, #131c2e); }
-:root.dark .hover\:bg-amber-100\/70:hover { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-amber-500) 16%, #131c2e) 70%, transparent); }
 :root.dark .hover\:bg-blue-100:hover { background-color: color-mix(in oklch, var(--color-blue-500) 16%, #131c2e); }
 :root.dark .hover\:bg-blue-50:hover { background-color: color-mix(in oklch, var(--color-blue-500) 10%, #131c2e); }
 :root.dark .hover\:bg-blue-50\/50:hover { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-blue-500) 10%, #131c2e) 50%, transparent); }
@@ -118,7 +105,6 @@
 :root.dark .hover\:bg-rose-50\/50:hover { background-color: color-mix(in srgb, color-mix(in oklch, var(--color-rose-500) 10%, #131c2e) 50%, transparent); }
 :root.dark .hover\:bg-slate-100:hover { background-color: #0b1220; }
 :root.dark .hover\:bg-slate-100\/60:hover { background-color: color-mix(in srgb, #0b1220 60%, transparent); }
-:root.dark .hover\:bg-slate-100\/80:hover { background-color: color-mix(in srgb, #0b1220 80%, transparent); }
 :root.dark .hover\:bg-slate-200:hover { background-color: #1e293b; }
 :root.dark .hover\:bg-slate-200\/60:hover { background-color: color-mix(in srgb, #1e293b 60%, transparent); }
 :root.dark .hover\:bg-slate-200\/70:hover { background-color: color-mix(in srgb, #1e293b 70%, transparent); }
@@ -129,7 +115,6 @@
 :root.dark .hover\:bg-slate-800:hover { background-color: #475569; }
 :root.dark .hover\:bg-slate-900:hover { background-color: #3b4a63; }
 :root.dark .hover\:bg-teal-100:hover { background-color: color-mix(in oklch, var(--color-teal-500) 16%, #131c2e); }
-:root.dark .hover\:bg-teal-50:hover { background-color: color-mix(in oklch, var(--color-teal-500) 10%, #131c2e); }
 :root.dark .hover\:bg-white:hover { background-color: #131c2e; }
 :root.dark .hover\:border-amber-300:hover { border-color: color-mix(in oklch, var(--color-amber-500) 45%, #131c2e); }
 :root.dark .hover\:border-blue-300:hover { border-color: color-mix(in oklch, var(--color-blue-500) 45%, #131c2e); }
@@ -137,7 +122,6 @@
 :root.dark .hover\:border-indigo-300:hover { border-color: color-mix(in oklch, var(--color-indigo-500) 45%, #131c2e); }
 :root.dark .hover\:border-rose-300:hover { border-color: color-mix(in oklch, var(--color-rose-500) 45%, #131c2e); }
 :root.dark .hover\:border-slate-300:hover { border-color: #334155; }
-:root.dark .hover\:text-amber-800:hover { color: var(--color-amber-300); }
 :root.dark .hover\:text-blue-700:hover { color: var(--color-blue-400); }
 :root.dark .hover\:text-emerald-700:hover { color: var(--color-emerald-400); }
 :root.dark .hover\:text-emerald-800:hover { color: var(--color-emerald-300); }
@@ -163,7 +147,6 @@
 :root.dark .text-amber-900 { color: var(--color-amber-200); }
 :root.dark .text-amber-950 { color: var(--color-amber-100); }
 :root.dark .text-blue-600 { color: var(--color-blue-400); }
-:root.dark .text-blue-600\/80 { color: color-mix(in srgb, var(--color-blue-400) 80%, transparent); }
 :root.dark .text-blue-700 { color: var(--color-blue-400); }
 :root.dark .text-blue-800 { color: var(--color-blue-300); }
 :root.dark .text-blue-900 { color: var(--color-blue-200); }
@@ -184,9 +167,7 @@
 :root.dark .text-purple-700\/80 { color: color-mix(in srgb, var(--color-purple-400) 80%, transparent); }
 :root.dark .text-purple-800 { color: var(--color-purple-300); }
 :root.dark .text-purple-900 { color: var(--color-purple-200); }
-:root.dark .text-purple-950 { color: var(--color-purple-100); }
 :root.dark .text-rose-600 { color: var(--color-rose-400); }
-:root.dark .text-rose-600\/80 { color: color-mix(in srgb, var(--color-rose-400) 80%, transparent); }
 :root.dark .text-rose-700 { color: var(--color-rose-400); }
 :root.dark .text-rose-800 { color: var(--color-rose-300); }
 :root.dark .text-rose-900 { color: var(--color-rose-200); }
@@ -207,7 +188,6 @@
 :root.dark .to-blue-50 { --tw-gradient-to: color-mix(in oklch, var(--color-blue-500) 10%, #131c2e); }
 :root.dark .to-emerald-50 { --tw-gradient-to: color-mix(in oklch, var(--color-emerald-500) 10%, #131c2e); }
 :root.dark .to-orange-50 { --tw-gradient-to: color-mix(in oklch, var(--color-orange-500) 10%, #131c2e); }
-:root.dark .to-teal-50\/50 { --tw-gradient-to: color-mix(in srgb, color-mix(in oklch, var(--color-teal-500) 10%, #131c2e) 50%, transparent); }
 :root.dark .to-white { --tw-gradient-to: #131c2e; }
 :root.dark .via-red-50\/50 { --tw-gradient-via: color-mix(in srgb, color-mix(in oklch, var(--color-red-500) 10%, #131c2e) 50%, transparent); }
 :root.dark .via-teal-50 { --tw-gradient-via: color-mix(in oklch, var(--color-teal-500) 10%, #131c2e); }

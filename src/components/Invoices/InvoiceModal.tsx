@@ -22,6 +22,7 @@ import {
   Printer,
   Trash2,
   Table2,
+  ChevronDown,
 } from 'lucide-react';
 
 interface InvoiceModalProps {
@@ -93,6 +94,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   const [manualItems, setManualItems] = useState<InvoiceManualItem[]>([]);
   const [notes, setNotes] = useState('');
   const [bookNumber, setBookNumber] = useState('');
+  const [showExtras, setShowExtras] = useState(false);
 
   // Pre-fill when editing or opening
   useEffect(() => {
@@ -115,6 +117,9 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       setManualItems(invoiceToEdit.manualItems ? invoiceToEdit.manualItems.map((item) => ({ ...item })) : []);
       setNotes(invoiceToEdit.notes || '');
       setBookNumber(invoiceToEdit.bookNumber || '');
+      setShowExtras(
+        !!invoiceToEdit.hasEmployeeCommission || !!invoiceToEdit.manualItems?.length || !!invoiceToEdit.notes
+      );
     } else {
       setType(initialType);
       const prefix = initialType === 'sale' ? 'INV-' : initialType === 'purchase' ? 'PUR-' : 'EXP-';
@@ -135,6 +140,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       setManualItems([]);
       setNotes('');
       setBookNumber(lastSalesBook() || todayBookLabel());
+      setShowExtras(false);
     }
   }, [invoiceToEdit, isOpen, initialType, parties, treasuries, employees, settings.expenseCategories]);
 
@@ -332,11 +338,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-slate-900">
-                {invoiceToEdit ? 'تعديل الفاتورة المسجلة' : 'إدخال فاتورة ورقية جديدة'}
+                {invoiceToEdit ? 'تعديل فاتورة' : 'فاتورة جديدة'}
               </h2>
-              <p className="text-xs text-slate-500">
-                إدخال سريع للقيمة الإجمالية ورقم الفاتورة الورقية وترصيد الحسابات
-              </p>
             </div>
           </div>
           <button
@@ -351,7 +354,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         <div className="p-6 overflow-y-auto flex-1 min-h-0 space-y-5 text-xs sm:text-sm">
           {/* Invoice Type Selector */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">نوع الفاتورة الورقية:</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -362,38 +364,38 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                فاتورة مبيعات
+                بيع
               </button>
               <button
                 type="button"
                 onClick={() => handleTypeChange('purchase')}
                 className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all ${
                   type === 'purchase'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/30'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-600/30'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                فاتورة مشتريات
+                شراء
               </button>
               <button
                 type="button"
                 onClick={() => handleTypeChange('expense')}
                 className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all ${
                   type === 'expense'
-                    ? 'bg-rose-600 text-white border-rose-600 shadow-sm shadow-rose-600/30'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-600/30'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                فاتورة مصروفات
+                مصروف
               </button>
             </div>
           </div>
 
-          {/* Primary Row: Invoice # and Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* الرقم والتاريخ ورقم الدفتر في سطر واحد */}
+          <div className={`grid grid-cols-1 gap-4 ${type === 'sale' && bookEnabled ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                رقم الفاتورة الورقية <span className="text-rose-500">*</span>
+                رقم الفاتورة <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -405,7 +407,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">تاريخ الفاتورة</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">التاريخ</label>
               <input
                 type="date"
                 value={date}
@@ -413,32 +415,33 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
               />
             </div>
-          </div>
 
-          {type === 'sale' && bookEnabled && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <label className="block text-xs font-bold text-slate-700">
-                  رقم الدفتر <span className="font-normal text-slate-500">(اختياري — عادةً تاريخ بدء الدفتر الورقي)</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setBookNumber(todayBookLabel())}
-                  className="text-xs font-bold text-amber-700 hover:text-amber-800 hover:underline"
-                >
-                  📒 بدأت دفتراً جديداً اليوم
-                </button>
+            {type === 'sale' && bookEnabled && (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700" title="عادةً تاريخ بدء الدفتر الورقي — اختياري">
+                    رقم الدفتر
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setBookNumber(todayBookLabel())}
+                    className="text-[11px] font-bold text-emerald-700 hover:underline"
+                    title="ضع تاريخ اليوم كرقم دفتر جديد"
+                  >
+                    دفتر جديد اليوم
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={bookNumber}
+                  onChange={(e) => setBookNumber(e.target.value)}
+                  placeholder="مثال: 9/12/2026"
+                  dir="ltr"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-sm text-right"
+                />
               </div>
-              <input
-                type="text"
-                value={bookNumber}
-                onChange={(e) => setBookNumber(e.target.value)}
-                placeholder="مثال: 9/12/2026"
-                dir="ltr"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-sm text-right"
-              />
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Secondary Row: Party (Customer / Supplier / Cash Account) + Quick Add Button */}
           <div className="space-y-1.5">
@@ -621,7 +624,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           {/* Total Amount Box */}
           <div className="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200">
             <label className="block text-xs font-extrabold text-emerald-900 mb-1.5">
-              القيمة الإجمالية للفاتورة الورقية <span className="text-rose-500">*</span>
+              المبلغ <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <input
@@ -641,7 +644,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
           {/* Payment Status & Treasury */}
           <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/40 space-y-3">
-            <label className="block text-xs font-bold text-slate-700">حالة السداد وطريقة الدفع:</label>
+            <label className="block text-xs font-bold text-slate-700">الدفع</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -652,7 +655,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                مسددة نقداً فورياً
+                مدفوعة
               </button>
               <button
                 type="button"
@@ -663,7 +666,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                آجل (على الحساب)
+                آجلة
               </button>
               <button
                 type="button"
@@ -674,7 +677,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                سداد جزئي
+                جزئي
               </button>
             </div>
 
@@ -738,6 +741,23 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             )}
           </div>
 
+          {/* خيارات إضافية: مطوية افتراضياً لإبقاء الفاتورة قصيرة */}
+          <button
+            type="button"
+            onClick={() => setShowExtras((v) => !v)}
+            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-dashed border-slate-300 text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+          >
+            <span>
+              خيارات إضافية
+              <span className="font-normal text-slate-400 text-xs mr-2">
+                {type === 'sale' ? 'عمولة موظف، أصناف، ملاحظات' : 'أصناف، ملاحظات'}
+              </span>
+            </span>
+            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${showExtras ? 'rotate-180' : ''}`} />
+          </button>
+
+          {showExtras && (
+            <div className="space-y-5">
           {/* Employee Commission Section (ONLY in Sales Invoices as explicitly requested!) */}
           {type === 'sale' && (
             <div className="border border-amber-200 rounded-2xl p-4 bg-amber-50/40 animate-in fade-in">
@@ -1003,6 +1023,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               className="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs"
             ></textarea>
           </div>
+            </div>
+          )}
         </div>
 
         {/* Footer Actions */}
@@ -1014,7 +1036,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               className="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
             >
               <Plus className="w-4 h-4 text-emerald-600" />
-              <span>حفظ وإدخال فاتورة أخرى فوراً</span>
+              <span>حفظ وفاتورة أخرى</span>
             </button>
           ) : (
             <div></div>
@@ -1042,7 +1064,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               className="px-4.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-emerald-600/30 transition-all active:scale-95 cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>حفظ ومعاينة طباعة A4 🖨️</span>
+              <span>حفظ وطباعة</span>
             </button>
           </div>
         </div>

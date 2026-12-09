@@ -382,13 +382,10 @@ export const ReportsView: React.FC = () => {
       {/* Top Banner (Screen Only) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-emerald-600" />
-            <span>التقارير المالية والأرباح والخسائر</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <BarChart3 className="w-6 h-6 text-slate-400" />
+            <span>التقارير</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            تحليل إجمالي المبيعات والمشتريات والمصروفات حسب فترة زمنية، وأرصدة العملاء والخزائن
-          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -656,8 +653,8 @@ export const ReportsView: React.FC = () => {
           {/* Main 4 Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="p-4 rounded-2xl bg-white border border-emerald-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-emerald-800 block mb-1">إجمالي المبيعات بالفترة</span>
-              <div className="text-xl font-black text-emerald-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">إجمالي المبيعات بالفترة</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {financialSummary.salesTotal.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">
@@ -666,8 +663,8 @@ export const ReportsView: React.FC = () => {
             </div>
 
             <div className="p-4 rounded-2xl bg-white border border-blue-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-blue-800 block mb-1">إجمالي المشتريات بالفترة</span>
-              <div className="text-xl font-black text-blue-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">إجمالي المشتريات بالفترة</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {financialSummary.purchasesTotal.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">
@@ -676,8 +673,8 @@ export const ReportsView: React.FC = () => {
             </div>
 
             <div className="p-4 rounded-2xl bg-white border border-rose-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-rose-800 block mb-1">المصروفات التشغيلية</span>
-              <div className="text-xl font-black text-rose-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">المصروفات التشغيلية</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {financialSummary.expensesTotal.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">
@@ -685,9 +682,9 @@ export const ReportsView: React.FC = () => {
               </span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-amber-200 shadow-2xs bg-amber-50/20 print:border-slate-800 print:bg-white print:shadow-none">
-              <span className="text-xs font-bold text-amber-800 block mb-1">نسب وعمولات الموظفين</span>
-              <div className="text-xl font-black text-amber-950 font-mono">
+            <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs print:border-slate-800 print:bg-white print:shadow-none">
+              <span className="text-sm text-slate-500 block mb-1">نسب وعمولات الموظفين</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {financialSummary.commissionsTotal.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">مكافآت مستحقة عن الفواتير</span>
@@ -841,16 +838,16 @@ export const ReportsView: React.FC = () => {
           {/* Summary KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-4 rounded-2xl bg-white border border-rose-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-rose-800 block mb-1">إجمالي ديون المنشأة (لنا على العملاء)</span>
-              <div className="text-xl font-black text-rose-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">إجمالي ديون المنشأة (لنا على العملاء)</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {partiesTotals.totalDebit.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">إجمالي الذمم المدينة</span>
             </div>
 
             <div className="p-4 rounded-2xl bg-white border border-blue-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-blue-800 block mb-1">إجمالي التزامات المنشأة (علينا للموردين)</span>
-              <div className="text-xl font-black text-blue-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">إجمالي التزامات المنشأة (علينا للموردين)</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {partiesTotals.totalCredit.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">إجمالي الذمم الدائنة</span>
@@ -987,7 +984,7 @@ export const ReportsView: React.FC = () => {
         <div className="space-y-5">
           {/* Summary Card */}
           <div className="p-4 rounded-2xl bg-white border border-emerald-200 shadow-2xs print:border-slate-800 print:shadow-none">
-            <span className="text-xs font-bold text-emerald-800 block mb-1">إجمالي السيولة المالية الحالية (النقدية والمصرفية)</span>
+            <span className="text-sm text-slate-500 block mb-1">إجمالي السيولة المالية الحالية (النقدية والمصرفية)</span>
             <div className="text-2xl font-black text-emerald-950 font-mono">
               {treasuriesTotals.totalCurrent.toLocaleString()} <span className="text-sm font-normal text-slate-500">{settings.currency}</span>
             </div>
@@ -1099,22 +1096,22 @@ export const ReportsView: React.FC = () => {
                 </div>
 
                 <div className="p-4 rounded-2xl bg-white border border-amber-200 shadow-2xs print:border-slate-800 print:shadow-none">
-                  <span className="text-xs font-bold text-amber-800 block mb-1">إجمالي عمولات الفواتير</span>
-                  <div className="text-xl font-black text-amber-950 font-mono">
+                  <span className="text-sm text-slate-500 block mb-1">إجمالي عمولات الفواتير</span>
+                  <div className="text-xl font-black text-slate-900 font-mono">
                     {employeesTotals.totalCommissions.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-white border border-rose-200 shadow-2xs print:border-slate-800 print:shadow-none">
-                  <span className="text-xs font-bold text-rose-800 block mb-1">إجمالي السلف والخصومات</span>
-                  <div className="text-xl font-black text-rose-950 font-mono">
+                  <span className="text-sm text-slate-500 block mb-1">إجمالي السلف والخصومات</span>
+                  <div className="text-xl font-black text-slate-900 font-mono">
                     {employeesTotals.totalAdvances.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-white border border-emerald-200 shadow-2xs print:border-slate-800 print:shadow-none">
-                  <span className="text-xs font-bold text-emerald-800 block mb-1">إجمالي الصافي المستحق</span>
-                  <div className="text-xl font-black text-emerald-950 font-mono">
+                  <span className="text-sm text-slate-500 block mb-1">إجمالي الصافي المستحق</span>
+                  <div className="text-xl font-black text-slate-900 font-mono">
                     {employeesTotals.totalNetDue.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
                   </div>
                 </div>

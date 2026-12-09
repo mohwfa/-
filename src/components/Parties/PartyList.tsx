@@ -98,13 +98,10 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <Users2 className="w-6 h-6 text-teal-600" />
-            <span>العملاء والموردين والحسابات العامة</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <Users2 className="w-6 h-6 text-slate-400" />
+            <span>الزبائن والموردون</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            إدارة بطاقات الشركاء والزبائن، الحسابات المشتركة، الترصيد السابق وكشوفات الحساب
-          </p>
         </div>
 
         {currentUser.permissions.canManageParties && (
@@ -116,31 +113,29 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
             className="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm shadow-teal-600/30 transition-all active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>إضافة بطاقة حساب جديدة</span>
+            <span>حساب جديد</span>
           </button>
         )}
       </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="p-4 rounded-2xl bg-white border border-rose-200 shadow-2xs bg-rose-50/20">
-          <span className="text-[11px] font-bold text-rose-800 block mb-1">
-            إجمالي مديونيات العملاء (أموال لنا في السوق)
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <span className="text-sm text-slate-500 block mb-1">
+            لنا عند الزبائن
           </span>
-          <div className="text-xl font-black text-rose-900">
+          <div className="text-xl font-black text-slate-900">
             {totals.customerDebts.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
-          <p className="text-[11px] text-rose-600/80 mt-0.5">مجموع الأرصدة الآجلة المطلوبة من الزبائن</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-blue-200 shadow-2xs bg-blue-50/20">
-          <span className="text-[11px] font-bold text-blue-800 block mb-1">
-            إجمالي مستحقات الموردين (التزامات علينا)
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <span className="text-sm text-slate-500 block mb-1">
+            علينا للموردين
           </span>
-          <div className="text-xl font-black text-blue-900">
+          <div className="text-xl font-black text-slate-900">
             {totals.supplierCredits.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
-          <p className="text-[11px] text-blue-600/80 mt-0.5">مجموع الأرصدة المستحقة لموردي البضائع والمواد</p>
         </div>
       </div>
 
@@ -155,7 +150,7 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
                 activeTab === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              كافة الحسابات ({parties.length})
+              الكل ({parties.length})
             </button>
             <button
               type="button"
@@ -183,7 +178,7 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
               }`}
               title="عميل ومورد في نفس الوقت"
             >
-              حسابات عامة مشتركة ({parties.filter((p) => p.type === 'both').length})
+              زبون ومورد ({parties.filter((p) => p.type === 'both').length})
             </button>
           </div>
 

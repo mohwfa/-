@@ -179,13 +179,10 @@ export const UserManagement: React.FC = () => {
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-purple-600" />
-            <span>نظام المستخدمين والصلاحيات والتحكم بالوصول</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-6 h-6 text-slate-400" />
+            <span>المستخدمون والصلاحيات</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            إضافة مستخدمين جدد، وتحديد الأدوار والمهام المتاحة لهم، وحماية البيانات الحساسة (الأرباح والرواتب)
-          </p>
         </div>
 
         <button

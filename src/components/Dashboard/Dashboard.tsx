@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { partyDisplayName } from '../../utils/partyLabels';
+import { isWidgetOn } from '../../utils/dashboardWidgets';
 import { Invoice, InvoiceType, Voucher, Party } from '../../types';
 import {
   Wallet,
@@ -66,7 +67,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     currentUser,
     addToast,
   } = useApp();
-  const show = (key: DashboardWidgetKey) => settings.dashboardWidgets?.[key] !== false;
+  const show = (key: DashboardWidgetKey) => isWidgetOn(settings.dashboardWidgets, key);
 
   // Debt Grace Period & Alert states
   const [gracePeriodDays, setGracePeriodDays] = useState<number>(() => {
@@ -211,100 +212,44 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Welcome & Liquidity Hero Banner */}
+      {/* الترحيب والسيولة: بطاقة هادئة واحدة */}
       {show('welcomeBanner') && (
-      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 rounded-3xl p-6 sm:p-7 text-white shadow-lg relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/20 text-emerald-100">
-                مرحباً بك، {currentUser.fullName}
-              </span>
-              <span className="text-xs text-emerald-200">({todayStr})</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-              {settings.companyName || 'سَنَد'}
-            </h2>
-            <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 max-w-xl leading-relaxed">
-              متابعة المبيعات والمشتريات والمصروفات، والسيولة في الخزائن والمصارف، وأرصدة العملاء والموردين.
-            </p>
+            <div className="text-sm text-slate-500">{todayStr}</div>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">مرحباً، {currentUser.fullName}</h2>
           </div>
-
-          {/* Big Liquidity Counter */}
           {show('liquidity') && (
-          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/20 text-right min-w-[240px]">
-            <div className="flex items-center justify-between text-xs font-semibold text-emerald-200">
-              <span>إجمالي السيولة الحالية</span>
-              <Wallet className="w-4 h-4" />
-            </div>
-            <div className="text-3xl font-black text-white mt-1">
-              {liquidity.total.toLocaleString()} <span className="text-sm font-normal text-emerald-200">{settings.currency}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4 text-xs mt-3 pt-3 border-t border-white/15">
-              <div className="flex items-center gap-1.5">
-                <Banknote className="w-3.5 h-3.5 text-amber-300" />
-                <span className="text-emerald-100">كاش:</span>
-                <span className="font-bold">{liquidity.cash.toLocaleString()}</span>
+            <div className="md:text-left">
+              <div className="text-sm text-slate-500">السيولة الحالية</div>
+              <div className="text-3xl font-black text-emerald-700 mt-0.5">
+                {liquidity.total.toLocaleString()} <span className="text-base font-medium text-slate-400">{settings.currency}</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5 text-blue-300" />
-                <span className="text-emerald-100">مصارف:</span>
-                <span className="font-bold">{liquidity.bank.toLocaleString()}</span>
+              <div className="text-xs text-slate-500 mt-1">
+                نقداً {liquidity.cash.toLocaleString()} · في المصارف {liquidity.bank.toLocaleString()}
               </div>
             </div>
-          </div>
           )}
         </div>
-      </div>
       )}
 
-      {/* Today's Transactions Quick Counter Cards */}
+      {/* حركة اليوم */}
       {show('todayCards') && (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-700">مبيعات اليوم</span>
-            <TrendingUp className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="text-xl font-black text-slate-900 mt-1">
-            {todayStats.sales.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
-          </div>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">فواتير مبيعات مسجلة اليوم</span>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: 'مبيعات اليوم', value: todayStats.sales },
+            { label: 'مشتريات اليوم', value: todayStats.purchases },
+            { label: 'مصروفات اليوم', value: todayStats.expenses },
+            { label: 'لنا عند الزبائن', value: marketDues.customerReceivables },
+          ].map((c) => (
+            <div key={c.label} className="p-4 rounded-2xl bg-white border border-slate-200">
+              <div className="text-sm text-slate-500">{c.label}</div>
+              <div className="text-xl font-extrabold text-slate-900 mt-1">
+                {c.value.toLocaleString()} <span className="text-xs font-normal text-slate-400">{settings.currency}</span>
+              </div>
+            </div>
+          ))}
         </div>
-
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-blue-700">مشتريات اليوم</span>
-            <Receipt className="w-4 h-4 text-blue-500" />
-          </div>
-          <div className="text-xl font-black text-slate-900 mt-1">
-            {todayStats.purchases.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
-          </div>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">توريدات مشتريات اليوم</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-rose-700">مصروفات اليوم</span>
-            <ArrowUpRight className="w-4 h-4 text-rose-500" />
-          </div>
-          <div className="text-xl font-black text-slate-900 mt-1">
-            {todayStats.expenses.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
-          </div>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">مصروفات تشغيلية ونثرية</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-amber-800">أموال لنا في السوق</span>
-            <Users2 className="w-4 h-4 text-amber-600" />
-          </div>
-          <div className="text-xl font-black text-amber-950 mt-1">
-            {marketDues.customerReceivables.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
-          </div>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">مديونيات على العملاء</span>
-        </div>
-      </div>
       )}
 
       {/* Overdue Customer Debts Alert Card (بطاقة تنبيهات الديون المتأخرة وتجاوز فترة السماح) */}
@@ -312,7 +257,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <div
         className={`rounded-3xl border transition-all shadow-xs overflow-hidden ${
           overdueDebts.length > 0
-            ? 'bg-gradient-to-b from-amber-50/70 via-white to-white border-amber-200'
+            ? 'bg-white border-amber-200'
             : 'bg-white border-slate-200'
         }`}
       >
@@ -327,7 +272,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               }`}
             >
               {overdueDebts.length > 0 ? (
-                <BellRing className="w-5 h-5 animate-bounce" />
+                <BellRing className="w-5 h-5" />
               ) : (
                 <ShieldCheck className="w-5 h-5" />
               )}
@@ -335,12 +280,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-black text-slate-900 text-base sm:text-lg">
-                  تنبيهات ديون العملاء المتأخرة
+                  ديون متأخرة
                 </h3>
                 {overdueDebts.length > 0 ? (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-100 text-rose-800 border border-rose-200 flex items-center gap-1">
                     <AlertTriangle className="w-3 h-3" />
-                    <span>{overdueDebts.length} {overdueDebts.length === 1 ? 'عميل متأخر' : 'عملاء متأخرين'}</span>
+                    <span>{overdueDebts.length} {overdueDebts.length === 1 ? 'زبون' : 'زبائن'}</span>
                   </span>
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
@@ -349,9 +294,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                حسابات العملاء التي ترتبت عليها ديون مستحقة وتجاوزت فترة السماح المحددة ({gracePeriodDays} يوماً)
-              </p>
+              <p className="text-xs text-slate-500 mt-0.5">زبائن تجاوزت ديونهم {gracePeriodDays} يوماً</p>
             </div>
           </div>
 
@@ -596,7 +539,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Fast Inline Invoice Box (For ultra-fast cash entry directly on dashboard!) */}
       {show('quickInvoice') && currentUser.permissions.canManageInvoices && (
-        <div className="bg-white rounded-3xl p-5 border border-emerald-200/90 shadow-xs space-y-3">
+        <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
@@ -604,11 +547,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
               <div>
                 <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
-                  شريط الإدخال السريع للفواتير الورقية
+                  إدخال سريع
                 </h3>
-                <p className="text-xs text-slate-500">
-                  إدخال مباشر وفوري دون الحاجة لفتح نوافذ، مثالي لتسجيل الفواتير الورقية اليومية المتراكمة بسرعة
-                </p>
               </div>
             </div>
 
@@ -616,7 +556,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               onClick={() => onOpenNewInvoice()}
               className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
             >
-              <span>نموذج الفاتورة التفصيلي (مع احتساب عمولة الموظف) ←</span>
+              <span>النموذج الكامل ←</span>
             </button>
           </div>
 
@@ -637,7 +577,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
             {/* Paper Invoice # */}
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">رقم الفاتورة الورقية</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">رقم الفاتورة</label>
               <input
                 type="text"
                 value={quickNumber}
@@ -651,7 +591,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {/* Total Amount */}
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                القيمة الإجمالية ({settings.currency})
+                المبلغ ({settings.currency})
               </label>
               <input
                 type="number"
@@ -667,7 +607,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
             {/* Party */}
             <div className="lg:col-span-2">
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">العميل / المورد / الحساب</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">{quickType === 'sale' ? 'الزبون' : 'المورد'}</label>
               <select
                 value={quickPartyId}
                 onChange={(e) => setQuickPartyId(e.target.value)}
@@ -690,7 +630,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-sm shadow-emerald-600/30 transition-all active:scale-95"
               >
                 <Plus className="w-4 h-4" />
-                <span>حفظ فوري</span>
+                <span>حفظ</span>
               </button>
             </div>
           </form>

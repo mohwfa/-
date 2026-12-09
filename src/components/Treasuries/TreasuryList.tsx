@@ -65,13 +65,10 @@ export const TreasuryList: React.FC = () => {
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <Landmark className="w-6 h-6 text-emerald-600" />
-            <span>الخزائن والمصارف والسيولة النقدية</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <Landmark className="w-6 h-6 text-slate-400" />
+            <span>الخزينة والمصارف</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            إدارة أرصدة الخزائن الكاش والحسابات المصرفية، السحب والإيداع، والتحويل المباشر بين الحسابات
-          </p>
         </div>
 
         {currentUser.permissions.canManageTreasuries && (

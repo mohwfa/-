@@ -63,6 +63,7 @@ export const DASHBOARD_WIDGETS: Array<{ key: DashboardWidgetKey; label: string; 
   { key: 'recentInvoices', label: 'آخر الفواتير', hint: 'قائمة بأحدث الفواتير المسجلة' },
   { key: 'recentVouchers', label: 'آخر السندات', hint: 'قائمة بأحدث سندات القبض والصرف' },
 ];
+import { isWidgetOn } from '../utils/dashboardWidgets';
 import { CloseFiscalYearModal } from './Settings/CloseFiscalYearModal';
 import { ZeroOutSystemModal } from './Settings/ZeroOutSystemModal';
 import { FiscalYearsArchiveModal } from './Settings/FiscalYearsArchiveModal';
@@ -132,6 +133,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   const [statementFooterNote, setStatementFooterNote] = useState(settings.statementFooterNote || '');
   const [brandColor, setBrandColor] = useState(settings.brandColor || DEFAULT_BRAND_COLOR);
   const [theme, setTheme] = useState<ThemeMode>(settings.theme || 'light');
+  const [showEmployees, setShowEmployees] = useState<boolean>(settings.showEmployees !== false);
   const [applyBrandToUi, setApplyBrandToUi] = useState<boolean>(settings.applyBrandToUi !== false);
   const [docHeaderStyle, setDocHeaderStyle] = useState<DocHeaderStyle>(settings.docHeaderStyle || 'line');
   const [showAmountInWords, setShowAmountInWords] = useState<boolean>(settings.showAmountInWords !== false);
@@ -250,6 +252,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
       docHeaderStyle,
       applyBrandToUi,
       theme,
+      showEmployees,
       showAmountInWords,
       enableSalesBookNumber,
       currencyName: currencyName.trim() || undefined,
@@ -925,11 +928,23 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
               </div>
               <p className="text-[11px] text-slate-500">المطبوعات وملفات PDF تبقى دائماً بخلفية بيضاء.</p>
               <div className="h-px bg-slate-200 my-1" />
-              <p className="text-xs text-slate-600">اختر الأقسام التي تظهر في الشاشة الرئيسية (لوحة التحكم):</p>
+              <label className="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer">
+                <span className="text-xs">
+                  <span className="font-bold text-slate-900">إظهار قسم «الموظفون» في القائمة</span>
+                  <span className="block text-slate-500 mt-0.5">أخفِه إن كنت لا تستخدم الرواتب والسلف والعمولات.</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={showEmployees}
+                  onChange={(e) => setShowEmployees(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-600"
+                />
+              </label>
+              <p className="text-xs text-slate-600">ما يظهر في الشاشة الرئيسية:</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {DASHBOARD_WIDGETS.map((w) => {
-                  const on = dashboardWidgets[w.key] !== false;
-                  const disabled = w.key === 'liquidity' && dashboardWidgets.welcomeBanner === false;
+                  const on = isWidgetOn(dashboardWidgets, w.key);
+                  const disabled = w.key === 'liquidity' && !isWidgetOn(dashboardWidgets, 'welcomeBanner');
                   return (
                     <label
                       key={w.key}
