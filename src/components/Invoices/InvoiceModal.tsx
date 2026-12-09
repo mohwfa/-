@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { CASH_PARTY_ID, cashPartyLabel, partyDisplayName, todayBookLabel } from '../../utils/partyLabels';
 import { useApp } from '../../context/AppContext';
 import { Invoice, InvoiceManualItem, InvoiceType, PartyType, PaymentMethod } from '../../types';
-import { sanitizeManualItems, computeManualItemTotal } from '../../utils/invoicePrintItems';
+import { sanitizeManualItems } from '../../utils/invoicePrintItems';
+import { parseNum } from '../../utils/items';
+import { InvoiceItemsEditor } from './InvoiceItemsEditor';
 import {
   Receipt,
   X,
@@ -21,6 +24,7 @@ import {
   Printer,
   Trash2,
   Table2,
+  ChevronDown,
 } from 'lucide-react';
 
 interface InvoiceModalProps {
@@ -40,6 +44,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 }) => {
   const {
     parties,
+    invoices,
     treasuries,
     employees,
     settings,
@@ -51,6 +56,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   } = useApp();
 
   const [type, setType] = useState<InvoiceType>(initialType);
+  const bookEnabled = settings.enableSalesBookNumber !== false;
+  // آخر رقم دفتر مستخدم في فواتير المبيعات (الدفتر الحالي)
+  const lastSalesBook = () =>
+    [...invoices]
+      .filter((i) => i.type === 'sale' && i.bookNumber)
+      .sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || ''))[0]?.bookNumber || '';
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [partyId, setPartyId] = useState('');
   const [date, setDate] = useState(new Date().toISOString().substring(0, 10));
@@ -84,6 +95,18 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
   const [manualItems, setManualItems] = useState<InvoiceManualItem[]>([]);
   const [notes, setNotes] = useState('');
+  const [bookNumber, setBookNumber] = useState('');
+  const [showExtras, setShowExtras] = useState(false);
+  // يُحسب المبلغ من الأصناف تلقائياً ما لم يعدّله المستخدم يدوياً
+  const [totalTouched, setTotalTouched] = useState(false);
+  const sumRows = (rows: InvoiceManualItem[]) =>
+    Number(rows.reduce((acc, r) => acc + (Number.isFinite(parseNum(r.totalPrice)) ? parseNum(r.totalPrice) : 0), 0).toFixed(2));
+  const itemsSum = sumRows(manualItems);
+  const handleItemsChange = (rows: InvoiceManualItem[]) => {
+    setManualItems(rows);
+    const sum = sumRows(rows);
+    if (!totalTouched && sum > 0) setTotalAmount(sum);
+  };
 
   // Pre-fill when editing or opening
   useEffect(() => {
@@ -105,6 +128,9 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       setCommissionMonth(invoiceToEdit.commissionMonth || invoiceToEdit.date.substring(0, 7));
       setManualItems(invoiceToEdit.manualItems ? invoiceToEdit.manualItems.map((item) => ({ ...item })) : []);
       setNotes(invoiceToEdit.notes || '');
+      setBookNumber(invoiceToEdit.bookNumber || '');
+      setShowExtras(!!invoiceToEdit.hasEmployeeCommission || !!invoiceToEdit.notes);
+      setTotalTouched(true);
     } else {
       setType(initialType);
       const prefix = initialType === 'sale' ? 'INV-' : initialType === 'purchase' ? 'PUR-' : 'EXP-';
@@ -116,7 +142,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       setPaidAmount('');
       setPaymentStatus('paid');
       setPaymentMethod('cash');
-      setTreasuryId(treasuries[0]?.id || '');
+      setTreasuryId((treasuries.find((t) => t.type === 'cash') || treasuries[0])?.id || '');
       setHasEmployeeCommission(false);
       setEmployeeId(employees[0]?.id || '');
       setCommissionRate(5);
@@ -124,6 +150,9 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       setCommissionMonth(new Date().toISOString().substring(0, 7));
       setManualItems([]);
       setNotes('');
+      setBookNumber(lastSalesBook() || todayBookLabel());
+      setShowExtras(false);
+      setTotalTouched(false);
     }
   }, [invoiceToEdit, isOpen, initialType, parties, treasuries, employees, settings.expenseCategories]);
 
@@ -247,6 +276,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
     const invoicePayload: Omit<Invoice, 'id' | 'createdAt' | 'createdBy'> = {
       invoiceNumber: invoiceNumber.trim(),
+      bookNumber: type === 'sale' && bookEnabled && bookNumber.trim() ? bookNumber.trim() : undefined,
       type,
       expenseCategory: type === 'expense' ? expenseCategory : undefined,
       partyId,
@@ -263,7 +293,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       commissionRate: type === 'sale' && hasEmployeeCommission ? Number(commissionRate) : undefined,
       commissionAmount: type === 'sale' && hasEmployeeCommission ? Number(commissionAmount) : undefined,
       commissionMonth: type === 'sale' && hasEmployeeCommission ? commissionMonth : undefined,
-      manualItems: sanitizeManualItems(manualItems),
+      manualItems: sanitizeManualItems(manualItems.map((r, i) => ({ ...r, serial: String(i + 1) }))),
       notes: notes.trim(),
     };
 
@@ -292,6 +322,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         setTotalAmount('');
         setPaidAmount('');
         setManualItems([]);
+        setTotalTouched(false);
         setNotes('');
         setHasEmployeeCommission(false);
       } else {
@@ -301,11 +332,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   };
 
   const relevantParties = parties.filter((p) => {
-    if (p.id === 'party_cash') return true;
+    if (p.id === CASH_PARTY_ID) return true;
     if (type === 'sale') return p.type === 'customer' || p.type === 'both';
-    if (type === 'purchase') return p.type === 'supplier' || p.type === 'both';
-    return true;
+    return p.type === 'supplier' || p.type === 'both';
   });
+
+  // الخزائن المناسبة لطريقة السداد: النقدي للخزائن النقدية، والتحويل/البطاقة للمصارف
+  const methodTreasuries = treasuries.filter((t) => (paymentMethod === 'cash' ? t.type === 'cash' : t.type !== 'cash'));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs no-print">
@@ -318,11 +351,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-slate-900">
-                {invoiceToEdit ? 'تعديل الفاتورة المسجلة' : 'إدخال فاتورة ورقية جديدة'}
+                {invoiceToEdit ? 'تعديل فاتورة' : 'فاتورة جديدة'}
               </h2>
-              <p className="text-xs text-slate-500">
-                إدخال سريع للقيمة الإجمالية ورقم الفاتورة الورقية وترصيد الحسابات
-              </p>
             </div>
           </div>
           <button
@@ -337,7 +367,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         <div className="p-6 overflow-y-auto flex-1 min-h-0 space-y-5 text-xs sm:text-sm">
           {/* Invoice Type Selector */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">نوع الفاتورة الورقية:</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -348,50 +377,50 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                فاتورة مبيعات
+                بيع
               </button>
               <button
                 type="button"
                 onClick={() => handleTypeChange('purchase')}
                 className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all ${
                   type === 'purchase'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/30'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-600/30'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                فاتورة مشتريات
+                شراء
               </button>
               <button
                 type="button"
                 onClick={() => handleTypeChange('expense')}
                 className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all ${
                   type === 'expense'
-                    ? 'bg-rose-600 text-white border-rose-600 shadow-sm shadow-rose-600/30'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-600/30'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                فاتورة مصروفات
+                مصروف
               </button>
             </div>
           </div>
 
-          {/* Primary Row: Invoice # and Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* الرقم والتاريخ ورقم الدفتر في سطر واحد */}
+          <div className={`grid grid-cols-1 gap-4 ${type === 'sale' && bookEnabled ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                رقم الفاتورة الورقية <span className="text-rose-500">*</span>
+                رقم الفاتورة <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="مثال: INV-1042 أو رقم الدفتر الورقي"
+                placeholder="مثال: 1042"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">تاريخ الفاتورة</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">التاريخ</label>
               <input
                 type="date"
                 value={date}
@@ -399,36 +428,58 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
               />
             </div>
+
+            {type === 'sale' && bookEnabled && (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700" title="عادةً تاريخ بدء الدفتر الورقي — اختياري">
+                    رقم الدفتر
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setBookNumber(todayBookLabel())}
+                    className="text-[11px] font-bold text-emerald-700 hover:underline"
+                    title="ضع تاريخ اليوم كرقم دفتر جديد"
+                  >
+                    دفتر جديد اليوم
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={bookNumber}
+                  onChange={(e) => setBookNumber(e.target.value)}
+                  placeholder="مثال: 9/12/2026"
+                  dir="ltr"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-sm text-right"
+                />
+              </div>
+            )}
           </div>
 
           {/* Secondary Row: Party (Customer / Supplier / Cash Account) + Quick Add Button */}
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <label className="block text-xs font-bold text-slate-700">
-                {type === 'sale'
-                  ? 'اسم العميل / المشتري'
-                  : type === 'purchase'
-                  ? 'اسم المورد / البائع'
-                  : 'الجهة / حساب المصروف'}
+                {type === 'sale' ? 'اسم الزبون' : 'اسم المورد'}
               </label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    setNewPartyType(type === 'purchase' ? 'supplier' : 'customer');
+                    setNewPartyType(type === 'sale' ? 'customer' : 'supplier');
                     setShowAddPartyModal(true);
                   }}
                   className="text-[11px] font-bold text-teal-700 hover:text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200 flex items-center gap-1 transition-colors"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  <span>+ إضافة {type === 'purchase' ? 'مورد' : 'عميل'} جديد فوراً</span>
+                  <span>+ {type === 'sale' ? 'زبون' : 'مورد'} جديد</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPartyId('party_cash')}
+                  onClick={() => setPartyId(CASH_PARTY_ID)}
                   className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1"
                 >
-                  ⚡ الحساب النقدي
+                  ⚡ {cashPartyLabel(type)}
                 </button>
               </div>
             </div>
@@ -440,7 +491,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             >
               {relevantParties.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} {p.type === 'both' ? '(حساب عام: مورد وعميل)' : ''} {p.phone && p.phone !== '-' ? `• ${p.phone}` : ''}
+                  {partyDisplayName(p.id, p.name, type)}
                 </option>
               ))}
             </select>
@@ -583,10 +634,19 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           )}
 
+          {/* الأصناف (اختيارية) */}
+          <InvoiceItemsEditor
+            type={type}
+            partyId={partyId}
+            rows={manualItems}
+            onChange={handleItemsChange}
+            excludeInvoiceId={invoiceToEdit?.id}
+          />
+
           {/* Total Amount Box */}
           <div className="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200">
             <label className="block text-xs font-extrabold text-emerald-900 mb-1.5">
-              القيمة الإجمالية للفاتورة الورقية <span className="text-rose-500">*</span>
+              المبلغ <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <input
@@ -594,7 +654,10 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 step="any"
                 min="0"
                 value={totalAmount}
-                onChange={(e) => setTotalAmount(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                onChange={(e) => {
+                  setTotalTouched(true);
+                  setTotalAmount(e.target.value === '' ? '' : parseFloat(e.target.value));
+                }}
                 placeholder="0.00"
                 className="w-full pl-16 pr-4 py-3 rounded-xl border border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xl font-black text-emerald-950 bg-white"
               />
@@ -602,11 +665,26 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 {settings.currency}
               </span>
             </div>
+            {itemsSum > 0 && Math.abs(itemsSum - Number(totalAmount || 0)) > 0.005 && (
+              <div className="mt-2 text-xs text-slate-600 flex items-center gap-2">
+                <span>مجموع الأصناف: <b>{itemsSum.toLocaleString('en-US')}</b></span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTotalAmount(itemsSum);
+                    setTotalTouched(false);
+                  }}
+                  className="font-bold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  اعتماده كمبلغ الفاتورة
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Payment Status & Treasury */}
           <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/40 space-y-3">
-            <label className="block text-xs font-bold text-slate-700">حالة السداد وطريقة الدفع:</label>
+            <label className="block text-xs font-bold text-slate-700">الدفع</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -617,7 +695,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                مسددة نقداً فورياً
+                مدفوعة
               </button>
               <button
                 type="button"
@@ -628,7 +706,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                آجل (على الحساب)
+                آجلة
               </button>
               <button
                 type="button"
@@ -639,7 +717,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                سداد جزئي
+                جزئي
               </button>
             </div>
 
@@ -663,7 +741,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">طريقة السداد</label>
                   <select
                     value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                    onChange={(e) => {
+                      const m = e.target.value as PaymentMethod;
+                      setPaymentMethod(m);
+                      const fits = treasuries.filter((t) => (m === 'cash' ? t.type === 'cash' : t.type !== 'cash'));
+                      if (!fits.some((t) => t.id === treasuryId)) setTreasuryId(fits[0]?.id || '');
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
                   >
                     <option value="cash">نقدي (كاش)</option>
@@ -673,16 +756,23 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    {type === 'sale' ? 'الإيداع في خزينة/مصرف:' : 'الخصم من خزينة/مصرف:'}
+                    {paymentMethod === 'cash'
+                      ? type === 'sale'
+                        ? 'الإيداع في الخزينة:'
+                        : 'الصرف من الخزينة:'
+                      : type === 'sale'
+                      ? 'الإيداع في المصرف:'
+                      : 'الصرف من المصرف:'}
                   </label>
                   <select
                     value={treasuryId}
                     onChange={(e) => setTreasuryId(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-bold"
                   >
-                    {treasuries.map((t) => (
+                    {methodTreasuries.length === 0 && <option value="">لا يوجد — أضفه من «الخزائن والمصارف»</option>}
+                    {methodTreasuries.map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.name} ({t.type === 'cash' ? 'خزينة نقدية' : 'مصرف'})
+                        {t.name}
                       </option>
                     ))}
                   </select>
@@ -691,6 +781,23 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             )}
           </div>
 
+          {/* خيارات إضافية: مطوية افتراضياً لإبقاء الفاتورة قصيرة */}
+          <button
+            type="button"
+            onClick={() => setShowExtras((v) => !v)}
+            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-dashed border-slate-300 text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+          >
+            <span>
+              خيارات إضافية
+              <span className="font-normal text-slate-400 text-xs mr-2">
+                {type === 'sale' ? 'عمولة موظف، ملاحظات' : 'ملاحظات'}
+              </span>
+            </span>
+            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${showExtras ? 'rotate-180' : ''}`} />
+          </button>
+
+          {showExtras && (
+            <div className="space-y-5">
           {/* Employee Commission Section (ONLY in Sales Invoices as explicitly requested!) */}
           {type === 'sale' && (
             <div className="border border-amber-200 rounded-2xl p-4 bg-amber-50/40 animate-in fade-in">
@@ -789,162 +896,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           )}
 
-          {/* Manual Items Table (Optional - Prints above Notes) */}
-          <div className="border border-slate-200 rounded-2xl p-3.5 bg-slate-50/50 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Table2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <div>
-                  <span className="text-xs font-bold text-slate-800 block">
-                    جدول الأصناف (إدخال يدوي - يظهر فوق الملاحظات عند الطباعة)
-                  </span>
-                  <span className="text-[10px] text-slate-500">
-                    اختياري: أدخل الأصناف يدوياً هنا أو اتركها لتظهر كمساحة جدول فارغة للكتابة بالقلم عند الطباعة
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setManualItems((prev) => [
-                    ...prev,
-                    { serial: String(prev.length + 1), name: '', quantity: '', unitPrice: '', totalPrice: '' },
-                  ])
-                }
-                className="px-2.5 py-1.5 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>إضافة صف</span>
-              </button>
-            </div>
-
-            {manualItems.length > 0 && (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
-                <table className="w-full text-right border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
-                      <th className="p-2 font-bold w-18 text-center">رقم تسلسلي</th>
-                      <th className="p-2 font-bold min-w-[140px]">الصنف</th>
-                      <th className="p-2 font-bold w-20 text-center">الكمية</th>
-                      <th className="p-2 font-bold w-24 text-center">سعر الوحدة</th>
-                      <th className="p-2 font-bold w-28 text-center">السعر الإجمالي</th>
-                      <th className="p-2 w-9"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {manualItems.map((item, idx) => (
-                      <tr key={idx} className="border-b border-slate-100 last:border-b-0">
-                        <td className="p-1.5">
-                          <input
-                            type="text"
-                            aria-label={`رقم تسلسلي صف ${idx + 1}`}
-                            value={item.serial}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setManualItems((prev) =>
-                                prev.map((row, i) => (i === idx ? { ...row, serial: val } : row))
-                              );
-                            }}
-                            placeholder={String(idx + 1)}
-                            className="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-center text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                          />
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            type="text"
-                            aria-label={`الصنف صف ${idx + 1}`}
-                            value={item.name}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setManualItems((prev) =>
-                                prev.map((row, i) => (i === idx ? { ...row, name: val } : row))
-                              );
-                            }}
-                            placeholder="اسم الصنف أو البيان يدوياً..."
-                            className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                          />
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            type="text"
-                            aria-label={`الكمية صف ${idx + 1}`}
-                            value={item.quantity || ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setManualItems((prev) =>
-                                prev.map((row, i) => {
-                                  if (i !== idx) return row;
-                                  const autoTotal = computeManualItemTotal(val, row.unitPrice);
-                                  return {
-                                    ...row,
-                                    quantity: val,
-                                    totalPrice: autoTotal !== null ? autoTotal : row.totalPrice,
-                                  };
-                                })
-                              );
-                            }}
-                            placeholder="0"
-                            className="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-center font-mono text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                          />
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            type="text"
-                            aria-label={`سعر الوحدة صف ${idx + 1}`}
-                            value={item.unitPrice || ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setManualItems((prev) =>
-                                prev.map((row, i) => {
-                                  if (i !== idx) return row;
-                                  const autoTotal = computeManualItemTotal(row.quantity, val);
-                                  return {
-                                    ...row,
-                                    unitPrice: val,
-                                    totalPrice: autoTotal !== null ? autoTotal : row.totalPrice,
-                                  };
-                                })
-                              );
-                            }}
-                            placeholder="0.00"
-                            className="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-center font-mono text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                          />
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            type="text"
-                            aria-label={`السعر الإجمالي صف ${idx + 1}`}
-                            value={item.totalPrice}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setManualItems((prev) =>
-                                prev.map((row, i) => (i === idx ? { ...row, totalPrice: val } : row))
-                              );
-                            }}
-                            placeholder="0.00"
-                            className="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-center font-mono text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                          />
-                        </td>
-                        <td className="p-1.5 text-center">
-                          <button
-                            type="button"
-                            aria-label={`حذف صف ${idx + 1}`}
-                            onClick={() =>
-                              setManualItems((prev) => prev.filter((_, i) => i !== idx))
-                            }
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
           {/* Notes */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">ملاحظات الفاتورة الورقية (اختياري)</label>
@@ -956,6 +907,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               className="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs"
             ></textarea>
           </div>
+            </div>
+          )}
         </div>
 
         {/* Footer Actions */}
@@ -967,7 +920,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               className="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
             >
               <Plus className="w-4 h-4 text-emerald-600" />
-              <span>حفظ وإدخال فاتورة أخرى فوراً</span>
+              <span>حفظ وفاتورة أخرى</span>
             </button>
           ) : (
             <div></div>
@@ -995,7 +948,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               className="px-4.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-emerald-600/30 transition-all active:scale-95 cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>حفظ ومعاينة طباعة A4 🖨️</span>
+              <span>حفظ وطباعة</span>
             </button>
           </div>
         </div>

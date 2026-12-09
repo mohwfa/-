@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { partyDisplayName } from '../../utils/partyLabels';
 import { PaymentMethod, Voucher, VoucherSubType, VoucherType } from '../../types';
 import { FileCheck2, X, CheckCircle, DollarSign, Building, Calendar, ArrowDownLeft, ArrowUpRight, Printer } from 'lucide-react';
 
@@ -73,7 +74,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
       setEmployeeId(employees[0]?.id || '');
       setAmount('');
       setPaymentMethod('cash');
-      setTreasuryId(treasuries[0]?.id || '');
+      setTreasuryId((treasuries.find((t) => t.type === 'cash') || treasuries[0])?.id || '');
       setDate(new Date().toISOString().substring(0, 10));
       setReferenceInvoiceNumber('');
       setNotes('');
@@ -319,7 +320,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
                 >
                   {parties.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} {p.type === 'both' ? '(حساب عام)' : ''}
+                      {partyDisplayName(p.id, p.name, type)}
                     </option>
                   ))}
                 </select>
@@ -413,7 +414,14 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
               <label className="block text-xs font-bold text-slate-700 mb-1.5">طريقة الدفع/القبض</label>
               <select
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                onChange={(e) => {
+                  const m = e.target.value as PaymentMethod;
+                  setPaymentMethod(m);
+                  const fits = (t?: { type: string }) => !!t && (m === 'cash' ? t.type === 'cash' : t.type !== 'cash');
+                  if (!fits(treasuries.find((t) => t.id === treasuryId))) {
+                    setTreasuryId(treasuries.find((t) => fits(t))?.id || '');
+                  }
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white"
               >
                 <option value="cash">نقدي (كاش)</option>
@@ -424,18 +432,25 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                {type === 'receipt' ? 'إيداع في خزينة/مصرف:' : 'صرف من خزينة/مصرف:'}
+                {paymentMethod === 'cash'
+                  ? type === 'receipt' ? 'إيداع في الخزينة:' : 'صرف من الخزينة:'
+                  : type === 'receipt' ? 'إيداع في المصرف:' : 'صرف من المصرف:'}
               </label>
               <select
                 value={treasuryId}
                 onChange={(e) => setTreasuryId(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-bold"
               >
-                {treasuries.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.type === 'cash' ? 'خزينة كاش' : 'مصرف'})
-                  </option>
-                ))}
+                {treasuries
+                  .filter((t) => (paymentMethod === 'cash' ? t.type === 'cash' : t.type !== 'cash'))
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                {!treasuries.some((t) => (paymentMethod === 'cash' ? t.type === 'cash' : t.type !== 'cash')) && (
+                  <option value="">— لا توجد {paymentMethod === 'cash' ? 'خزينة نقدية' : 'حسابات مصرفية'} —</option>
+                )}
               </select>
             </div>
           </div>

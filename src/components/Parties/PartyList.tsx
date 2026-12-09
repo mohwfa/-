@@ -18,8 +18,7 @@ import {
 } from 'lucide-react';
 import { PartyModal } from './PartyModal';
 import { PartyStatementModal } from './PartyStatementModal';
-import { SharePartyPortalModal } from './SharePartyPortalModal';
-import { Globe } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 
 interface PartyListProps {
   onOpenNewVoucherForParty: (partyId: string, type: VoucherType) => void;
@@ -53,8 +52,7 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
 
   const [isStatementModalOpen, setIsStatementModalOpen] = useState(false);
   const [selectedPartyForStatement, setSelectedPartyForStatement] = useState<Party | null>(null);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [selectedPartyForShare, setSelectedPartyForShare] = useState<Party | null>(null);
+  const [openShareWithStatement, setOpenShareWithStatement] = useState(false);
 
   // Filtered
   const filteredParties = useMemo(() => {
@@ -100,13 +98,10 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <Users2 className="w-6 h-6 text-teal-600" />
-            <span>العملاء والموردين والحسابات العامة</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <Users2 className="w-6 h-6 text-slate-400" />
+            <span>الزبائن والموردون</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            إدارة بطاقات الشركاء والزبائن، الحسابات المشتركة، الترصيد السابق وكشوفات الحساب
-          </p>
         </div>
 
         {currentUser.permissions.canManageParties && (
@@ -118,31 +113,29 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
             className="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm shadow-teal-600/30 transition-all active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>إضافة بطاقة حساب جديدة</span>
+            <span>حساب جديد</span>
           </button>
         )}
       </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="p-4 rounded-2xl bg-white border border-rose-200 shadow-2xs bg-rose-50/20">
-          <span className="text-[11px] font-bold text-rose-800 block mb-1">
-            إجمالي مديونيات العملاء (أموال لنا في السوق)
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <span className="text-sm text-slate-500 block mb-1">
+            لنا عند الزبائن
           </span>
-          <div className="text-xl font-black text-rose-900">
+          <div className="text-xl font-black text-slate-900">
             {totals.customerDebts.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
-          <p className="text-[11px] text-rose-600/80 mt-0.5">مجموع الأرصدة الآجلة المطلوبة من الزبائن</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-blue-200 shadow-2xs bg-blue-50/20">
-          <span className="text-[11px] font-bold text-blue-800 block mb-1">
-            إجمالي مستحقات الموردين (التزامات علينا)
+        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <span className="text-sm text-slate-500 block mb-1">
+            علينا للموردين
           </span>
-          <div className="text-xl font-black text-blue-900">
+          <div className="text-xl font-black text-slate-900">
             {totals.supplierCredits.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
-          <p className="text-[11px] text-blue-600/80 mt-0.5">مجموع الأرصدة المستحقة لموردي البضائع والمواد</p>
         </div>
       </div>
 
@@ -157,7 +150,7 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
                 activeTab === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              كافة الحسابات ({parties.length})
+              الكل ({parties.length})
             </button>
             <button
               type="button"
@@ -185,7 +178,7 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
               }`}
               title="عميل ومورد في نفس الوقت"
             >
-              حسابات عامة مشتركة ({parties.filter((p) => p.type === 'both').length})
+              زبون ومورد ({parties.filter((p) => p.type === 'both').length})
             </button>
           </div>
 
@@ -381,14 +374,15 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
                           <button
                             type="button"
                             onClick={() => {
-                              setSelectedPartyForShare(p);
-                              setIsShareModalOpen(true);
+                              setSelectedPartyForStatement(p);
+                              setOpenShareWithStatement(true);
+                              setIsStatementModalOpen(true);
                             }}
                             className="px-2 py-1 rounded-xl bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 font-bold flex items-center gap-1 transition-colors text-[11px] shadow-2xs cursor-pointer"
-                            title="رابط كشف حساب مباشر للعميل/المورد"
+                            title="مشاركة كشف الحساب PDF"
                           >
-                            <Globe className="w-3.5 h-3.5 text-teal-600" />
-                            <span>رابط مباشر</span>
+                            <Share2 className="w-3.5 h-3.5 text-teal-600" />
+                            <span>مشاركة PDF</span>
                           </button>
 
                           {currentUser.permissions.canManageVouchers && (
@@ -581,14 +575,15 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedPartyForShare(p);
-                      setIsShareModalOpen(true);
+                      setSelectedPartyForStatement(p);
+                      setOpenShareWithStatement(true);
+                      setIsStatementModalOpen(true);
                     }}
                     className="px-2.5 py-1.5 rounded-xl bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 font-bold flex items-center gap-1 transition-colors cursor-pointer text-xs"
-                    title="رابط كشف حساب مباشر للعميل"
+                    title="مشاركة كشف الحساب PDF"
                   >
-                    <Globe className="w-3.5 h-3.5 text-teal-600" />
-                    <span>رابط مباشر</span>
+                    <Share2 className="w-3.5 h-3.5 text-teal-600" />
+                    <span>مشاركة PDF</span>
                   </button>
 
                   {currentUser.permissions.canManageVouchers && (
@@ -635,18 +630,12 @@ export const PartyList: React.FC<PartyListProps> = ({ onOpenNewVoucherForParty }
         onClose={() => {
           setIsStatementModalOpen(false);
           setSelectedPartyForStatement(null);
+          setOpenShareWithStatement(false);
         }}
         party={selectedPartyForStatement}
+        openShareOnMount={openShareWithStatement}
       />
 
-      <SharePartyPortalModal
-        isOpen={isShareModalOpen}
-        onClose={() => {
-          setIsShareModalOpen(false);
-          setSelectedPartyForShare(null);
-        }}
-        party={selectedPartyForShare}
-      />
     </div>
   );
 };

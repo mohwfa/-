@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 export const UserManagement: React.FC = () => {
-  const { users, currentUser, setCurrentUser, addUser, updateUser, deleteUser, addToast } = useApp();
+  const { users, currentUser, requestUserSwitch, addUser, updateUser, deleteUser, addToast } = useApp();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [userToEdit, setUserToEdit] = useState<User | null>(null);
@@ -24,7 +24,7 @@ export const UserManagement: React.FC = () => {
   // Form states
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
-  const [password, setPassword] = useState('123');
+  const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('cashier');
 
   // Permissions state
@@ -107,7 +107,7 @@ export const UserManagement: React.FC = () => {
     setUserToEdit(null);
     setUsername('');
     setFullName('');
-    setPassword('123');
+    setPassword('');
     handleRolePreset('cashier');
     setIsModalOpen(true);
   };
@@ -116,7 +116,7 @@ export const UserManagement: React.FC = () => {
     setUserToEdit(u);
     setUsername(u.username);
     setFullName(u.fullName);
-    setPassword(u.password || '123');
+    setPassword(u.password || '');
     setRole(u.role);
     setPermissions(u.permissions);
     setIsModalOpen(true);
@@ -128,12 +128,16 @@ export const UserManagement: React.FC = () => {
       addToast('error', 'يرجى إدخال اسم المستخدم والاسم الكامل');
       return;
     }
+    if (password.trim().length < 4) {
+      addToast('error', 'كلمة المرور يجب أن تكون 4 أحرف على الأقل');
+      return;
+    }
 
     if (userToEdit) {
       updateUser(userToEdit.id, {
         username: username.trim(),
         fullName: fullName.trim(),
-        password: password.trim() || '123',
+        password: password.trim(),
         role,
         permissions,
       });
@@ -141,7 +145,7 @@ export const UserManagement: React.FC = () => {
       addUser({
         username: username.trim(),
         fullName: fullName.trim(),
-        password: password.trim() || '123',
+        password: password.trim(),
         role,
         permissions,
         isActive: true,
@@ -175,13 +179,10 @@ export const UserManagement: React.FC = () => {
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-purple-600" />
-            <span>نظام المستخدمين والصلاحيات والتحكم بالوصول</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-6 h-6 text-slate-400" />
+            <span>المستخدمون والصلاحيات</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            إضافة مستخدمين جدد، وتحديد الأدوار والمهام المتاحة لهم، وحماية البيانات الحساسة (الأرباح والرواتب)
-          </p>
         </div>
 
         <button
@@ -329,10 +330,7 @@ export const UserManagement: React.FC = () => {
               <div className="p-3 bg-slate-50/80 border-t border-slate-100 flex justify-between items-center text-xs">
                 {!isCurrent ? (
                   <button
-                    onClick={() => {
-                      setCurrentUser(u);
-                      addToast('success', `تم التحويل إلى المستخدم: ${u.fullName}`);
-                    }}
+                    onClick={() => requestUserSwitch(u.id)}
                     className="w-full py-1.5 bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 rounded-xl font-bold flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <Key className="w-3.5 h-3.5" />

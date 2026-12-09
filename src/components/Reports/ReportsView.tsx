@@ -14,9 +14,22 @@ import {
   Users2,
   Landmark,
   UserSquare2,
+  Package,
   Building,
   ExternalLink,
 } from 'lucide-react';
+import {
+  DocPage,
+  DocHeader,
+  DocInfo,
+  DocSummary,
+  DocSectionTitle,
+  DocSignatures,
+  DocFooter,
+  BalanceText,
+  Money,
+  Num,
+} from '../Print/DocumentParts';
 import { getPrintStyles } from '../../utils/printStyleHelper';
 import { printElement, openPrintWindow, downloadPrintableHtml } from '../../utils/printHelper';
 import { FiscalYearsArchiveModal } from '../Settings/FiscalYearsArchiveModal';
@@ -25,6 +38,15 @@ import { Party, Treasury, Employee } from '../../types';
 import { PartyStatementModal } from '../Parties/PartyStatementModal';
 import { TreasuryStatementModal } from '../Treasuries/TreasuryStatementModal';
 import { EmployeeStatementModal } from '../Employees/EmployeeStatementModal';
+import { ItemsReportScreen, ItemsReportPrint, itemsReportCsv, useItemsReport } from './ItemsReport';
+
+const REPORT_PRINT_TITLES: Record<'pnl' | 'items' | 'parties' | 'treasuries' | 'employees', string> = {
+  pnl: 'تقرير الأرباح والخسائر',
+  items: 'تقرير الأصناف',
+  parties: 'أرصدة العملاء والموردين',
+  treasuries: 'أرصدة الخزائن والمصارف',
+  employees: 'مستحقات الموظفين',
+};
 
 export const ReportsView: React.FC = () => {
   const {
@@ -82,7 +104,8 @@ export const ReportsView: React.FC = () => {
   const [startDate, setStartDate] = useState(currentMonthStart);
   const [endDate, setEndDate] = useState(todayStr);
 
-  const [activeReportTab, setActiveReportTab] = useState<'pnl' | 'parties' | 'treasuries' | 'employees'>('pnl');
+  const [activeReportTab, setActiveReportTab] = useState<'pnl' | 'items' | 'parties' | 'treasuries' | 'employees'>('pnl');
+  const itemsReport = useItemsReport(startDate, endDate);
 
   // Set date ranges when preset changes
   const handlePresetChange = (preset: typeof periodPreset) => {
@@ -223,6 +246,8 @@ export const ReportsView: React.FC = () => {
     switch (activeReportTab) {
       case 'pnl':
         return 'تقرير الأرباح والخسائر والتحليل المالي التشغيلي';
+      case 'items':
+        return 'تقرير الأصناف الأكثر مبيعاً وأسعار الشراء';
       case 'parties':
         return 'كشف وميزان مراجعة أرصدة العملاء والموردين الشامل';
       case 'treasuries':
@@ -256,6 +281,10 @@ export const ReportsView: React.FC = () => {
           inv.type === 'sale' ? 'مبيعات' : inv.type === 'purchase' ? 'مشتريات' : 'مصروف'
         }","${inv.partyName}","${inv.date}",${inv.totalAmount},${inv.paidAmount},${inv.totalAmount - inv.paidAmount}\n`;
       });
+    } else if (activeReportTab === 'items') {
+      csvContent += `تقرير الأصناف الأكثر مبيعاً - ${settings.companyName}\n`;
+      csvContent += `الفترة من,${startDate},إلى,${endDate}\n\n`;
+      csvContent += itemsReportCsv(itemsReport.top, settings.currency);
     } else if (activeReportTab === 'parties') {
       csvContent += `كشف أرصدة العملاء والموردين - ${settings.companyName}\n`;
       csvContent += `حتى تاريخ,${endDate}\n\n`;
@@ -345,7 +374,7 @@ export const ReportsView: React.FC = () => {
       companyName: settings.companyName,
       paperSize: 'A4',
     });
-    addToast('success', 'تم تنزيل التقرير بصيغة HTML جاهز للطباعة أو حفظ PDF');
+    addToast('info', 'اختر مكان حفظ ملف PDF');
   };
 
   return (
@@ -363,13 +392,10 @@ export const ReportsView: React.FC = () => {
       {/* Top Banner (Screen Only) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-emerald-600" />
-            <span>التقارير المالية والأرباح والخسائر</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <BarChart3 className="w-6 h-6 text-slate-400" />
+            <span>التقارير</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            تحليل إجمالي المبيعات والمشتريات والمصروفات حسب فترة زمنية، وأرصدة العملاء والخزائن
-          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -392,7 +418,7 @@ export const ReportsView: React.FC = () => {
           <button
             onClick={handleDownloadHtml}
             className="p-2.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer"
-            title="تنزيل التقرير كملف HTML للطباعة"
+            title="حفظ كملف PDF"
           >
             <Download className="w-4 h-4 text-slate-700" />
           </button>
@@ -506,6 +532,18 @@ export const ReportsView: React.FC = () => {
         </button>
 
         <button
+          onClick={() => setActiveReportTab('items')}
+          className={`px-4 py-2 rounded-xl flex items-center gap-2 transition-all ${
+            activeReportTab === 'items'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Package className="w-4 h-4" />
+          <span>الأصناف</span>
+        </button>
+
+        <button
           onClick={() => setActiveReportTab('parties')}
           className={`px-4 py-2 rounded-xl flex items-center gap-2 transition-all ${
             activeReportTab === 'parties'
@@ -547,7 +585,7 @@ export const ReportsView: React.FC = () => {
         PRINTABLE REPORT CONTAINER (Isolated for pristine A4 paper printing)
         ====================================================================
       */}
-      <div id="reportsPrintableArea" className="space-y-6">
+      <div className="space-y-6 print:hidden">
         {/* Executive Printable Company Header (Visible on print & in standalone preview) */}
         <div className="hidden print:block border-b-2 border-slate-900 pb-3 mb-5">
           <div className="flex items-center justify-between gap-4">
@@ -637,8 +675,8 @@ export const ReportsView: React.FC = () => {
           {/* Main 4 Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="p-4 rounded-2xl bg-white border border-emerald-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-emerald-800 block mb-1">إجمالي المبيعات بالفترة</span>
-              <div className="text-xl font-black text-emerald-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">إجمالي المبيعات بالفترة</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {financialSummary.salesTotal.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">
@@ -647,8 +685,8 @@ export const ReportsView: React.FC = () => {
             </div>
 
             <div className="p-4 rounded-2xl bg-white border border-blue-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-blue-800 block mb-1">إجمالي المشتريات بالفترة</span>
-              <div className="text-xl font-black text-blue-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">إجمالي المشتريات بالفترة</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {financialSummary.purchasesTotal.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">
@@ -657,8 +695,8 @@ export const ReportsView: React.FC = () => {
             </div>
 
             <div className="p-4 rounded-2xl bg-white border border-rose-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-rose-800 block mb-1">المصروفات التشغيلية</span>
-              <div className="text-xl font-black text-rose-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">المصروفات التشغيلية</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {financialSummary.expensesTotal.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">
@@ -666,9 +704,9 @@ export const ReportsView: React.FC = () => {
               </span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-amber-200 shadow-2xs bg-amber-50/20 print:border-slate-800 print:bg-white print:shadow-none">
-              <span className="text-xs font-bold text-amber-800 block mb-1">نسب وعمولات الموظفين</span>
-              <div className="text-xl font-black text-amber-950 font-mono">
+            <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs print:border-slate-800 print:bg-white print:shadow-none">
+              <span className="text-sm text-slate-500 block mb-1">نسب وعمولات الموظفين</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {financialSummary.commissionsTotal.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">مكافآت مستحقة عن الفواتير</span>
@@ -817,21 +855,23 @@ export const ReportsView: React.FC = () => {
         TAB 2: PARTIES (CUSTOMERS & SUPPLIERS) REPORT
         ====================================================================
       */}
+      {activeReportTab === 'items' && <ItemsReportScreen startDate={startDate} endDate={endDate} />}
+
       {activeReportTab === 'parties' && (
         <div className="space-y-5">
           {/* Summary KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-4 rounded-2xl bg-white border border-rose-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-rose-800 block mb-1">إجمالي ديون المنشأة (لنا على العملاء)</span>
-              <div className="text-xl font-black text-rose-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">إجمالي ديون المنشأة (لنا على العملاء)</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {partiesTotals.totalDebit.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">إجمالي الذمم المدينة</span>
             </div>
 
             <div className="p-4 rounded-2xl bg-white border border-blue-200 shadow-2xs print:border-slate-800 print:shadow-none">
-              <span className="text-xs font-bold text-blue-800 block mb-1">إجمالي التزامات المنشأة (علينا للموردين)</span>
-              <div className="text-xl font-black text-blue-950 font-mono">
+              <span className="text-sm text-slate-500 block mb-1">إجمالي التزامات المنشأة (علينا للموردين)</span>
+              <div className="text-xl font-black text-slate-900 font-mono">
                 {partiesTotals.totalCredit.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">إجمالي الذمم الدائنة</span>
@@ -968,7 +1008,7 @@ export const ReportsView: React.FC = () => {
         <div className="space-y-5">
           {/* Summary Card */}
           <div className="p-4 rounded-2xl bg-white border border-emerald-200 shadow-2xs print:border-slate-800 print:shadow-none">
-            <span className="text-xs font-bold text-emerald-800 block mb-1">إجمالي السيولة المالية الحالية (النقدية والمصرفية)</span>
+            <span className="text-sm text-slate-500 block mb-1">إجمالي السيولة المالية الحالية (النقدية والمصرفية)</span>
             <div className="text-2xl font-black text-emerald-950 font-mono">
               {treasuriesTotals.totalCurrent.toLocaleString()} <span className="text-sm font-normal text-slate-500">{settings.currency}</span>
             </div>
@@ -1080,22 +1120,22 @@ export const ReportsView: React.FC = () => {
                 </div>
 
                 <div className="p-4 rounded-2xl bg-white border border-amber-200 shadow-2xs print:border-slate-800 print:shadow-none">
-                  <span className="text-xs font-bold text-amber-800 block mb-1">إجمالي عمولات الفواتير</span>
-                  <div className="text-xl font-black text-amber-950 font-mono">
+                  <span className="text-sm text-slate-500 block mb-1">إجمالي عمولات الفواتير</span>
+                  <div className="text-xl font-black text-slate-900 font-mono">
                     {employeesTotals.totalCommissions.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-white border border-rose-200 shadow-2xs print:border-slate-800 print:shadow-none">
-                  <span className="text-xs font-bold text-rose-800 block mb-1">إجمالي السلف والخصومات</span>
-                  <div className="text-xl font-black text-rose-950 font-mono">
+                  <span className="text-sm text-slate-500 block mb-1">إجمالي السلف والخصومات</span>
+                  <div className="text-xl font-black text-slate-900 font-mono">
                     {employeesTotals.totalAdvances.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-white border border-emerald-200 shadow-2xs print:border-slate-800 print:shadow-none">
-                  <span className="text-xs font-bold text-emerald-800 block mb-1">إجمالي الصافي المستحق</span>
-                  <div className="text-xl font-black text-emerald-950 font-mono">
+                  <span className="text-sm text-slate-500 block mb-1">إجمالي الصافي المستحق</span>
+                  <div className="text-xl font-black text-slate-900 font-mono">
                     {employeesTotals.totalNetDue.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
                   </div>
                 </div>
@@ -1224,6 +1264,286 @@ export const ReportsView: React.FC = () => {
         </div>
       </div>
       {/* End of reportsPrintableArea */}
+      </div>
+
+      {/* نسخة الطباعة الموحدة للتقرير (مخفية على الشاشة) */}
+      <div id="reportsPrintableArea" className="hidden print:block">
+        <DocPage settings={settings} paper="A4">
+          <DocHeader
+            settings={settings}
+            title={REPORT_PRINT_TITLES[activeReportTab]}
+            meta={[
+              activeReportTab === 'pnl' || activeReportTab === 'items'
+                ? {
+                    label: 'الفترة',
+                    value: (
+                      <>
+                        من <Num>{startDate}</Num> إلى <Num>{endDate}</Num>
+                      </>
+                    ),
+                  }
+                : { label: 'حتى تاريخ', value: <Num>{todayStr}</Num> },
+            ]}
+          />
+
+          {activeReportTab === 'pnl' && (
+            <>
+              {perms.canViewProfitAndLoss && (
+                <>
+                  <DocSummary
+                    items={[
+                      { label: 'المبيعات', value: <Money value={financialSummary.salesTotal} /> },
+                      { label: 'المشتريات', value: <Money value={financialSummary.purchasesTotal} /> },
+                      {
+                        label: 'المصروفات والعمولات',
+                        value: <Money value={financialSummary.expensesTotal + financialSummary.commissionsTotal} />,
+                      },
+                      {
+                        label: financialSummary.netProfit >= 0 ? 'صافي الربح' : 'صافي الخسارة',
+                        value: <Money value={Math.abs(financialSummary.netProfit)} currency={settings.currency} />,
+                        tone: financialSummary.netProfit >= 0 ? 'success' : 'danger',
+                      },
+                    ]}
+                  />
+                  <table className="sf-table" style={{ marginBottom: 14 }}>
+                    <tbody>
+                      <tr>
+                        <td>إجمالي المبيعات</td>
+                        <td className="n"><Money value={financialSummary.salesTotal} /></td>
+                      </tr>
+                      <tr>
+                        <td>(-) المشتريات</td>
+                        <td className="n"><Money value={financialSummary.purchasesTotal} /></td>
+                      </tr>
+                      <tr>
+                        <td>(-) المصروفات التشغيلية</td>
+                        <td className="n"><Money value={financialSummary.expensesTotal} /></td>
+                      </tr>
+                      <tr>
+                        <td>(-) عمولات الموظفين</td>
+                        <td className="n"><Money value={financialSummary.commissionsTotal} /></td>
+                      </tr>
+                      <tr className="sf-total">
+                        <td>
+                          {financialSummary.netProfit >= 0 ? 'صافي الربح' : 'صافي الخسارة'}
+                          {financialSummary.salesTotal > 0 && (
+                            <span style={{ fontWeight: 400 }}>
+                              {' '}
+                              (هامش <Num>{financialSummary.profitMargin.toFixed(1)}%</Num>)
+                            </span>
+                          )}
+                        </td>
+                        <td className="n"><Money value={Math.abs(financialSummary.netProfit)} currency={settings.currency} /></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </>
+              )}
+              <DocSectionTitle>فواتير الفترة (<Num>{periodInvoices.length}</Num>)</DocSectionTitle>
+              <table className="sf-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 80 }}>رقم الفاتورة</th>
+                    <th style={{ width: 70 }}>النوع</th>
+                    <th>الطرف / البيان</th>
+                    <th style={{ width: 84 }}>التاريخ</th>
+                    <th className="n" style={{ width: 90 }}>الإجمالي</th>
+                    <th className="n" style={{ width: 90 }}>المدفوع</th>
+                    <th className="n" style={{ width: 90 }}>المتبقي</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {periodInvoices.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="c" style={{ padding: 18, color: '#6b7280' }}>
+                        لا توجد فواتير في هذه الفترة
+                      </td>
+                    </tr>
+                  ) : (
+                    periodInvoices.map((inv) => (
+                      <tr key={inv.id}>
+                        <td><Num>{inv.invoiceNumber}</Num></td>
+                        <td>{inv.type === 'sale' ? 'مبيعات' : inv.type === 'purchase' ? 'مشتريات' : 'مصروف'}</td>
+                        <td>
+                          {parties.find((p) => p.id === inv.partyId)?.name || inv.expenseCategory || inv.notes || '—'}
+                        </td>
+                        <td><Num>{inv.date}</Num></td>
+                        <td className="n"><Money value={inv.totalAmount} /></td>
+                        <td className="n"><Money value={inv.paidAmount} /></td>
+                        <td className="n">
+                          {inv.totalAmount - inv.paidAmount > 0.005 ? <Money value={inv.totalAmount - inv.paidAmount} /> : '—'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                  {periodInvoices.length > 0 && (
+                    <tr className="sf-total">
+                      <td colSpan={4}>الإجمالي</td>
+                      <td className="n"><Money value={periodInvoices.reduce((a, i) => a + i.totalAmount, 0)} /></td>
+                      <td className="n"><Money value={periodInvoices.reduce((a, i) => a + i.paidAmount, 0)} /></td>
+                      <td className="n">
+                        <Money value={periodInvoices.reduce((a, i) => a + Math.max(0, i.totalAmount - i.paidAmount), 0)} />
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {activeReportTab === 'items' && <ItemsReportPrint startDate={startDate} endDate={endDate} />}
+
+          {activeReportTab === 'parties' && (
+            <>
+              <DocSummary
+                items={[
+                  { label: 'إجمالي المدين (لنا)', value: <Money value={partiesTotals.totalDebit} /> },
+                  { label: 'إجمالي الدائن (علينا)', value: <Money value={partiesTotals.totalCredit} /> },
+                  {
+                    label: 'الصافي',
+                    value: (
+                      <BalanceText value={partiesTotals.netDifference} positiveMeans="عليه" currency={settings.currency} />
+                    ),
+                    tone: 'accent',
+                  },
+                ]}
+              />
+              <table className="sf-table">
+                <thead>
+                  <tr>
+                    <th>الاسم</th>
+                    <th style={{ width: 80 }}>النوع</th>
+                    <th style={{ width: 100 }}>الهاتف</th>
+                    <th className="n" style={{ width: 92 }}>مدين</th>
+                    <th className="n" style={{ width: 92 }}>دائن</th>
+                    <th className="n" style={{ width: 116 }}>الرصيد</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {partiesSummary.map((r) => (
+                    <tr key={r.party.id}>
+                      <td style={{ fontWeight: 600 }}>{r.party.name}</td>
+                      <td>{r.party.type === 'customer' ? 'عميل' : r.party.type === 'supplier' ? 'مورد' : 'عميل ومورد'}</td>
+                      <td><Num>{r.party.phone && r.party.phone !== '-' ? r.party.phone : ''}</Num></td>
+                      <td className="n"><Money value={r.debit} /></td>
+                      <td className="n"><Money value={r.credit} /></td>
+                      <td className="n"><BalanceText value={r.net} positiveMeans="عليه" /></td>
+                    </tr>
+                  ))}
+                  <tr className="sf-total">
+                    <td colSpan={3}>الإجمالي</td>
+                    <td className="n"><Money value={partiesTotals.totalDebit} /></td>
+                    <td className="n"><Money value={partiesTotals.totalCredit} /></td>
+                    <td className="n"><BalanceText value={partiesTotals.netDifference} positiveMeans="عليه" /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {activeReportTab === 'treasuries' && (
+            <>
+              <DocSummary
+                items={[
+                  { label: 'عدد الخزائن والحسابات', value: <Num>{treasuries.length}</Num> },
+                  { label: 'أرصدة البداية', value: <Money value={treasuriesTotals.totalOpening} /> },
+                  {
+                    label: 'إجمالي السيولة الحالية',
+                    value: <Money value={treasuriesTotals.totalCurrent} currency={settings.currency} />,
+                    tone: 'accent',
+                  },
+                ]}
+              />
+              <table className="sf-table">
+                <thead>
+                  <tr>
+                    <th>الخزينة / المصرف</th>
+                    <th style={{ width: 100 }}>النوع</th>
+                    <th style={{ width: 120 }}>رقم الحساب</th>
+                    <th className="n" style={{ width: 100 }}>رصيد البداية</th>
+                    <th className="n" style={{ width: 110 }}>الرصيد الحالي</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {treasuries.map((t) => (
+                    <tr key={t.id}>
+                      <td style={{ fontWeight: 600 }}>{t.name}</td>
+                      <td>{t.type === 'cash' ? 'خزينة نقدية' : 'حساب مصرفي'}</td>
+                      <td><Num>{t.accountNumber || ''}</Num></td>
+                      <td className="n"><Money value={t.openingBalance} /></td>
+                      <td className="n"><Money value={getTreasuryBalance(t.id)} /></td>
+                    </tr>
+                  ))}
+                  <tr className="sf-total">
+                    <td colSpan={3}>الإجمالي</td>
+                    <td className="n"><Money value={treasuriesTotals.totalOpening} /></td>
+                    <td className="n"><Money value={treasuriesTotals.totalCurrent} /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {activeReportTab === 'employees' &&
+            (perms.canViewEmployeeFinancials ? (
+              <>
+                <DocSummary
+                  items={[
+                    { label: 'الرواتب الأساسية', value: <Money value={employeesTotals.totalBaseSalaries} /> },
+                    { label: 'نسب الفواتير', value: <Money value={employeesTotals.totalCommissions} /> },
+                    { label: 'ما تم صرفه', value: <Money value={employeesTotals.totalPayouts} /> },
+                    {
+                      label: 'صافي المستحق',
+                      value: <BalanceText value={employeesTotals.totalNetDue} positiveMeans="له" currency={settings.currency} />,
+                      tone: 'accent',
+                    },
+                  ]}
+                />
+                <table className="sf-table">
+                  <thead>
+                    <tr>
+                      <th>الموظف</th>
+                      <th style={{ width: 100 }}>الوظيفة</th>
+                      <th className="n" style={{ width: 84 }}>الراتب</th>
+                      <th className="n" style={{ width: 84 }}>النسب</th>
+                      <th className="n" style={{ width: 84 }}>السلف</th>
+                      <th className="n" style={{ width: 84 }}>المصروف</th>
+                      <th className="n" style={{ width: 104 }}>الصافي</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {employees.map((emp) => {
+                      const stmt = getEmployeeStatement(emp.id);
+                      return (
+                        <tr key={emp.id}>
+                          <td style={{ fontWeight: 600 }}>{emp.name}</td>
+                          <td>{emp.jobTitle}</td>
+                          <td className="n"><Money value={emp.baseSalary} /></td>
+                          <td className="n"><Money value={stmt.totalCommissions} /></td>
+                          <td className="n"><Money value={stmt.totalAdvances} /></td>
+                          <td className="n"><Money value={stmt.totalPayouts} /></td>
+                          <td className="n"><BalanceText value={stmt.netDue} positiveMeans="له" /></td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="sf-total">
+                      <td colSpan={2}>الإجمالي</td>
+                      <td className="n"><Money value={employeesTotals.totalBaseSalaries} /></td>
+                      <td className="n"><Money value={employeesTotals.totalCommissions} /></td>
+                      <td className="n"><Money value={employeesTotals.totalAdvances} /></td>
+                      <td className="n"><Money value={employeesTotals.totalPayouts} /></td>
+                      <td className="n"><BalanceText value={employeesTotals.totalNetDue} positiveMeans="له" /></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <DocInfo items={[{ label: 'تنبيه:', value: 'لا تملك صلاحية عرض البيانات المالية للموظفين' }]} />
+            ))}
+
+          <DocSignatures labels={['إعداد', 'اعتماد']} names={[currentUser.fullName, undefined]} />
+          <DocFooter />
+        </DocPage>
       </div>
 
       <FiscalYearsArchiveModal

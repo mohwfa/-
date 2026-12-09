@@ -76,13 +76,10 @@ export const VoucherList: React.FC<VoucherListProps> = ({
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <FileCheck2 className="w-6 h-6 text-emerald-600" />
-            <span>سندات القبض والصرف (الإيصالات المالية)</span>
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <FileCheck2 className="w-6 h-6 text-slate-400" />
+            <span>القبض والدفع</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            إثبات قبض ثمن الفواتير، الدفعات المقدمة، العرابين، أو دفع قيمة المشتريات والمصروفات
-          </p>
         </div>
 
         {currentUser.permissions.canManageVouchers && (
@@ -92,14 +89,14 @@ export const VoucherList: React.FC<VoucherListProps> = ({
               className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm shadow-emerald-600/30 transition-all active:scale-95"
             >
               <ArrowDownLeft className="w-4 h-4" />
-              <span>سند قبض جديد</span>
+              <span>قبض دفعة</span>
             </button>
             <button
               onClick={() => onOpenNewVoucher('payment')}
               className="px-3.5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm shadow-rose-600/30 transition-all active:scale-95"
             >
               <ArrowUpRight className="w-4 h-4" />
-              <span>سند صرف جديد</span>
+              <span>دفع مبلغ</span>
             </button>
           </div>
         )}
@@ -108,21 +105,21 @@ export const VoucherList: React.FC<VoucherListProps> = ({
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <span className="text-[11px] font-bold text-emerald-700 block mb-1">إجمالي المقبوضات (سندات القبض)</span>
+          <span className="text-sm text-slate-500 block mb-1">المقبوضات</span>
           <div className="text-lg font-black text-slate-900">
             {stats.receipts.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <span className="text-[11px] font-bold text-rose-700 block mb-1">إجمالي المدفوعات (سندات الصرف)</span>
+          <span className="text-sm text-slate-500 block mb-1">المدفوعات</span>
           <div className="text-lg font-black text-slate-900">
             {stats.payments.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-600 block mb-1">صافي حركة السندات</span>
+          <span className="text-sm text-slate-500 block mb-1">الصافي</span>
           <div className={`text-lg font-black ${stats.net >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
             {stats.net >= 0 ? '+' : ''}{stats.net.toLocaleString()} <span className="text-xs font-normal text-slate-500">{settings.currency}</span>
           </div>

@@ -37,11 +37,44 @@ export interface InvoiceManualItem {
   quantity?: string;
   unitPrice?: string;
   totalPrice: string;
+  /** الصنف المرتبط من قائمة الأصناف (اختياري؛ السطر قد يكون نصاً حراً) */
+  itemId?: string;
+  /** وحدة القياس: قطعة، متر، كرتونة... */
+  unit?: string;
+}
+
+/** أين يظهر الصنف: في المبيعات أو المشتريات أو كليهما */
+export type ItemUsage = 'sale' | 'purchase' | 'both';
+
+/** صنف في القائمة (بدون مخزون أو كميات) */
+export interface Item {
+  id: string;
+  name: string;
+  unit: string;
+  usage: ItemUsage;
+  notes?: string;
+  createdAt: string;
+}
+
+/** سطر صنف مستخرج من فاتورة، يُستخدم لسجل الأسعار والتقارير */
+export interface ItemLine {
+  itemId: string;
+  itemName: string;
+  invoiceNumber: string;
+  type: InvoiceType;
+  partyId: string;
+  partyName: string;
+  date: string;
+  quantity: number;
+  unit?: string;
+  unitPrice: number;
+  total: number;
 }
 
 export interface Invoice {
   id: string;
   invoiceNumber: string; // المطابق لرقم الفاتورة الورقية
+  bookNumber?: string; // رقم الدفتر الورقي (عادة تاريخ بداية الدفتر مثل 9/12/2026)
   type: InvoiceType;
   expenseCategory?: string; // في حال كانت فاتورة مصروفات (إيجار، صيانة، بضاعة، إلخ)
   partyId: string; // معرف العميل أو المورد أو الحساب النقدي
@@ -222,7 +255,50 @@ export interface CompanySettings {
 
   // تنبيهات الديون والذمم
   debtGracePeriodDays?: number;                // فترة السماح الافتراضية للديون بالأيام (مثلاً 30 يوماً)
+
+  // هوية المطبوعات
+  brandColor?: string;                         // اللون الأساسي للمطبوعات (مثل #047857)
+  docHeaderStyle?: DocHeaderStyle;             // شكل ترويسة المستندات
+  showAmountInWords?: boolean;                 // كتابة المبلغ بالحروف (التفقيط)
+  currencyName?: string;                       // اسم العملة بالحروف (دينار ليبي)
+  currencyFractionName?: string;               // اسم الجزء (درهم)
+  currencyFractionUnits?: number;              // عدد الأجزاء في الوحدة (1000 للدينار الليبي)
+  showInvoiceFooterTerms?: boolean;            // إظهار الملاحظة الختامية أسفل الفاتورة
+  statementFooterNote?: string;                // ملاحظة أسفل كشوف الحساب
+
+  // تخصيص الشاشة الرئيسية
+  dashboardWidgets?: Partial<Record<DashboardWidgetKey, boolean>>;
+  /** إظهار قسم الموظفين في القائمة الجانبية (افتراضياً ظاهر) */
+  showEmployees?: boolean;
+  /** وحدات القياس المتاحة للأصناف */
+  units?: string[];
+
+  // false عند أول تشغيل حتى يكتمل معالج الإعداد (غير موجود في النسخ السابقة = مكتمل)
+  setupCompleted?: boolean;
+
+  // تطبيق لون الهوية على واجهة البرنامج أيضاً (افتراضياً نعم)
+  applyBrandToUi?: boolean;
+
+  // مظهر البرنامج: فاتح / داكن / حسب إعداد ويندوز
+  theme?: ThemeMode;
+
+  // رقم الدفتر الورقي في فواتير المبيعات (افتراضياً مفعّل)
+  enableSalesBookNumber?: boolean;
 }
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+export type DocHeaderStyle = 'line' | 'band' | 'centered';
+
+export type DashboardWidgetKey =
+  | 'welcomeBanner'
+  | 'liquidity'
+  | 'todayCards'
+  | 'overdueDebts'
+  | 'quickInvoice'
+  | 'recentInvoices'
+  | 'recentVouchers';
+
 
 export interface FiscalYearArchive {
   id: string;
@@ -231,6 +307,8 @@ export interface FiscalYearArchive {
   closedAt: string; // ISO date string
   closedBy: string; // Name of accountant/admin who closed the year
   notes?: string;
+  /** أسطر الأصناف لفواتير السنة المغلقة، للحفاظ على سجل الأسعار والتقارير */
+  itemLines?: ItemLine[];
 
   // ملخص الأداء المالي النهائي للسنة المغلقة
   financialSummary: {

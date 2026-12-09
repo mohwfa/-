@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { partyDisplayName } from '../../utils/partyLabels';
 import { Invoice, InvoiceManualItem, Voucher } from '../../types';
 import {
   Printer,
@@ -22,8 +23,22 @@ import {
 } from '../../utils/printHelper';
 import { getPrintStyles } from '../../utils/printStyleHelper';
 import {
+  DocPage,
+  DocHeader,
+  DocInfo,
+  DocWords,
+  DocNote,
+  DocSignatures,
+  DocFooter,
+  DocSectionTitle,
+  Money,
+  Num,
+  formatMoney,
+  amountInWords,
+  invoiceClosingText,
+} from './DocumentParts';
+import {
   sanitizeManualItems,
-  buildPrintableManualItemRows,
   computeManualItemTotal,
 } from '../../utils/invoicePrintItems';
 
@@ -40,11 +55,10 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({
   invoice,
   voucher,
 }) => {
-  const { settings, treasuries, invoices, updateInvoice, addToast } = useApp();
+  const { settings, treasuries, invoices, parties, updateInvoice, addToast } = useApp();
   const [copied, setCopied] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const [showManualItemsEditor, setShowManualItemsEditor] = useState(false);
-  const [blankRowsCount, setBlankRowsCount] = useState<number>(5);
   const [draftManualItems, setDraftManualItems] = useState<InvoiceManualItem[]>([]);
 
   const activeInvoice = invoice
@@ -131,12 +145,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({
       companyName: settings.companyName,
       paperSize,
     });
-    addToast(
-      'success',
-      isVoucherA5
-        ? 'تم تنزيل السند بصيغة HTML جاهز للطباعة بمقاس A5 أفقي'
-        : 'تم تنزيل المستند بصيغة HTML جاهز للطباعة بمقاس A4'
-    );
+    addToast('info', isVoucherA5 ? 'اختر مكان حفظ السند (PDF بمقاس A5 أفقي)' : 'اختر مكان حفظ المستند (PDF بمقاس A4)');
   };
 
   const handleSaveManualItems = () => {
@@ -151,7 +160,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({
     setShowManualItemsEditor(false);
   };
 
-  const printableManualRows = buildPrintableManualItemRows(draftManualItems, blankRowsCount);
+  const printableManualRows = sanitizeManualItems(draftManualItems);
 
   const handleCopySummary = () => {
     let summary = '';
@@ -163,7 +172,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({
               .map(
                 (it, i) =>
                   `- ${it.serial || i + 1}: ${it.name}${
-                    it.quantity ? ` | الكمية: ${it.quantity}` : ''
+                    it.quantity ? ` | الكمية: ${it.quantity}${it.unit ? ' ' + it.unit : ''}` : ''
                   }${it.unitPrice ? ` | سعر الوحدة: ${it.unitPrice}` : ''} (${it.totalPrice})`
               )
               .join('\n')}`
@@ -171,7 +180,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({
       summary = `مستند: ${activeInvoice.type === 'sale' ? 'فاتورة مبيعات' : activeInvoice.type === 'purchase' ? 'فاتورة مشتريات' : 'فاتورة مصروفات'}
 الشركة: ${settings.companyName}
 رقم الفاتورة: ${activeInvoice.invoiceNumber}
-الجهة / العميل: ${activeInvoice.partyName}
+الجهة / العميل: ${partyDisplayName(activeInvoice.partyId, activeInvoice.partyName, activeInvoice.type)}
 التاريخ: ${activeInvoice.date}
 الإجمالي: ${activeInvoice.totalAmount} ${settings.currency}
 المسدد: ${activeInvoice.paidAmount} ${settings.currency}
@@ -192,6 +201,48 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
     addToast('success', 'تم نسخ ملخص المستند إلى الحافظة');
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const paymentMethodLabel = (m?: string) =>
+    m === 'bank_transfer' ? 'تحويل مصرفي' : m === 'card' ? 'بطاقة' : 'نقداً';
+
+  const partyPhone = activeInvoice ? parties.find((p) => p.id === activeInvoice.partyId)?.phone : undefined;
+  const remainingAmount = activeInvoice
+    ? Math.max(0, Number(activeInvoice.totalAmount) - Number(activeInvoice.paidAmount || 0))
+    : 0;
+
+  // نقداً تكفي وحدها؛ للتحويل والبطاقة نذكر اسم المصرف لأنه يفيد المراجعة
+  const paymentLine = (m?: string, treasuryId?: string) =>
+    !m || m === 'cash' ? 'نقداً' : `${paymentMethodLabel(m)} - ${getTreasuryName(treasuryId)}`;
+
+  const voucherCounterparty = voucher
+    ? (voucher.partyId ? partyDisplayName(voucher.partyId, voucher.partyName, voucher.type) : voucher.partyName) ||
+      voucher.employeeName ||
+      (voucher.subType === 'direct_deposit'
+        ? 'إيداع مباشر في الخزينة'
+        : voucher.subType === 'direct_withdrawal'
+        ? 'سحب مباشر من الخزينة'
+        : 'حساب نقدي')
+    : '';
+  const voucherSubTypeLabel: Record<string, string> = {
+    invoice_payment: 'سداد فاتورة',
+    advance_payment: 'دفعة مقدمة',
+    direct_deposit: 'إيداع مباشر',
+    direct_withdrawal: 'سحب مباشر',
+    expense_payment: 'دفع مصروفات',
+    supplier_payment: 'سداد مستحقات مورد',
+    customer_receipt: 'دفعة من الحساب',
+    salary_payout: 'صرف راتب / مستحقات',
+    other: 'أخرى',
+  };
+  const voucherReason = voucher
+    ? [
+        voucher.notes?.trim() || voucherSubTypeLabel[voucher.subType] || '',
+        voucher.referenceInvoiceNumber ? `(الفاتورة رقم ${voucher.referenceInvoiceNumber})` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
+  const amountWordsText = voucher ? amountInWords(voucher.amount, settings) : '';
 
   const getTreasuryName = (id?: string) => {
     return treasuries.find((t) => t.id === id)?.name || 'الخزينة النقدية الرئيسية';
@@ -280,7 +331,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
               type="button"
               onClick={handleDownloadHtml}
               className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition-colors cursor-pointer"
-              title="تنزيل المستند كملف HTML للطباعة"
+              title="حفظ كملف PDF"
             >
               <Download className="w-4 h-4" />
             </button>
@@ -335,20 +386,6 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
                 </span>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <label className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5">
-                  <span>عدد الصفوف الفارغة للكتابة بالقلم:</span>
-                  <select
-                    value={blankRowsCount}
-                    onChange={(e) => setBlankRowsCount(Number(e.target.value))}
-                    className="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold"
-                  >
-                    <option value={0}>بدون صفوف فارغة</option>
-                    <option value={3}>3 صفوف</option>
-                    <option value={5}>5 صفوف (افتراضي)</option>
-                    <option value={8}>8 صفوف</option>
-                    <option value={10}>10 صفوف</option>
-                  </select>
-                </label>
 
                 <button
                   type="button"
@@ -501,7 +538,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
               </div>
             ) : (
               <p className="text-[11px] text-emerald-800">
-                لم يتم إدخال أصناف إلكترونياً — سيظهر جدول فارغ بـ ({blankRowsCount}) صفوف للكتابة اليدوية بالقلم، أو اضغط &quot;إضافة صف&quot; للكتابة الآن.
+                لا توجد أصناف مدخلة — لن يظهر جدول الأصناف في الطباعة. الجدول اختياري، ويمكنك إضافة صفوف بالضغط على &quot;إضافة صف&quot;.
               </p>
             )}
           </div>
@@ -509,414 +546,168 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
 
         {/* Scrollable Preview Area */}
         <div
-          className={`p-3 sm:p-6 overflow-y-auto flex-1 font-sans bg-slate-100/70 print:p-0 print:bg-white ${printStyles.fontSizeClass}`}
+          className="p-3 sm:p-6 overflow-y-auto flex-1 bg-slate-100/70 print:p-0 print:bg-white"
           id="printableArea"
         >
-          {/* ========================================================================= */}
-          {/* OPTION A: A4 INVOICE SHEET (الفواتير - مقاس A4 رأسي)                        */}
-          {/* ========================================================================= */}
           {activeInvoice && (
-            <div
-              id="printableA4Page"
-              className="w-full max-w-[210mm] mx-auto bg-white border border-slate-300 shadow-md print:shadow-none print:border-none p-6 sm:p-8 rounded-2xl print:rounded-none a4-paper-sheet text-slate-900"
-            >
-              {/* Header: Company Details & Configured Logo */}
-              <div className="border-b-2 border-slate-900 pb-4 mb-4">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                  {/* Right: Logo & Company Identity */}
-                  <div className="flex items-center gap-3 text-right">
-                    {printStyles.showLogo && (
-                      <>
-                        {settings.logoUrl ? (
-                          <div
-                            className={`${printStyles.logoWrapperClass} rounded-lg overflow-hidden flex items-center justify-center p-0.5 bg-white border border-slate-200 shrink-0`}
-                          >
-                            <img
-                              src={settings.logoUrl}
-                              alt={settings.companyName}
-                              className={printStyles.logoImgClass}
-                            />
-                          </div>
-                        ) : (
-                          <div
-                            className={`${printStyles.logoWrapperClass} rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0`}
-                          >
-                            <Building className={`${printStyles.fallbackIconClass} text-emerald-400`} />
-                          </div>
-                        )}
-                      </>
-                    )}
+            <DocPage settings={settings} paper="A4">
+              <DocHeader
+                settings={settings}
+                title={
+                  activeInvoice.type === 'sale'
+                    ? 'فاتورة مبيعات'
+                    : activeInvoice.type === 'purchase'
+                    ? 'فاتورة مشتريات'
+                    : 'فاتورة مصروفات'
+                }
+                meta={[
+                  { label: 'رقم الفاتورة', value: <Num>{activeInvoice.invoiceNumber}</Num> },
+                  { label: 'التاريخ', value: <Num>{activeInvoice.date}</Num> },
+                  ...(activeInvoice.type === 'sale' && activeInvoice.bookNumber
+                    ? [{ label: 'رقم الدفتر', value: <Num>{activeInvoice.bookNumber}</Num> }]
+                    : []),
+                ]}
+              />
 
-                    <div>
-                      <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight leading-tight">
-                        {settings.companyName}
-                      </h1>
-                      <div className="text-[11px] text-slate-500 mt-0.5 space-y-0.5">
-                        {printStyles.showAddressPhone && (
-                          <div className="flex items-center gap-2">
-                            {settings.phone && <span>هاتف: {settings.phone}</span>}
-                            {settings.address && <span>• المقر: {settings.address}</span>}
-                          </div>
-                        )}
-                        <div className="flex items-center gap-2 font-mono text-[10px]">
-                          {printStyles.showTaxAndCR && settings.commercialRegister && (
-                            <span>س.ت: {settings.commercialRegister}</span>
-                          )}
-                          {printStyles.showTaxAndCR && settings.taxNumber && (
-                            <span>• ر.ض: {settings.taxNumber}</span>
-                          )}
-                          {printStyles.showEmail && settings.email && (
-                            <span>• {settings.email}</span>
-                          )}
-                        </div>
+              <DocInfo
+                items={[
+                  {
+                    label: activeInvoice.type === 'sale' ? 'العميل:' : activeInvoice.type === 'purchase' ? 'المورد:' : 'الجهة:',
+                    value: partyDisplayName(activeInvoice.partyId, activeInvoice.partyName, activeInvoice.type),
+                  },
+                  {
+                    label: 'حالة السداد:',
+                    value:
+                      activeInvoice.paymentStatus === 'paid'
+                        ? 'مدفوعة بالكامل'
+                        : activeInvoice.paymentStatus === 'partial'
+                        ? 'مدفوعة جزئياً'
+                        : 'آجلة (على الحساب)',
+                  },
+                  partyPhone && partyPhone !== '-' ? { label: 'الهاتف:', value: <Num>{partyPhone}</Num> } : null,
+                  activeInvoice.paidAmount > 0
+                    ? {
+                        label: 'طريقة السداد:',
+                        value: paymentLine(activeInvoice.paymentMethod, activeInvoice.treasuryId),
+                      }
+                    : null,
+                  activeInvoice.type === 'expense' && activeInvoice.expenseCategory
+                    ? { label: 'تصنيف المصروف:', value: activeInvoice.expenseCategory }
+                    : null,
+                ]}
+              />
+
+              <div className="sf-amounts">
+                <div className="sf-amount-row sf-amount-main">
+                  <span>إجمالي الفاتورة</span>
+                  <Money value={activeInvoice.totalAmount} currency={settings.currency} />
+                </div>
+                {activeInvoice.paymentStatus === 'paid' || remainingAmount <= 0.005 ? (
+                  <div className="sf-amount-row sf-amount-paid-full">
+                    <span>مدفوعة بالكامل</span>
+                    <Money value={activeInvoice.paidAmount} currency={settings.currency} />
+                  </div>
+                ) : (
+                  <>
+                    {activeInvoice.paidAmount > 0 && (
+                      <div className="sf-amount-row">
+                        <span>المدفوع</span>
+                        <Money value={activeInvoice.paidAmount} currency={settings.currency} />
                       </div>
+                    )}
+                    <div className="sf-amount-row sf-amount-due">
+                      <span>
+                        {activeInvoice.type === 'sale' ? 'المتبقي على العميل' : 'المتبقي للمورد / الجهة'}
+                      </span>
+                      <Money value={remainingAmount} currency={settings.currency} />
                     </div>
-                  </div>
-
-                  {/* Left: Document Badge & Serial Box */}
-                  <div className="text-center sm:text-left bg-slate-50 border-2 border-slate-900 rounded-xl p-2.5 min-w-[200px] shrink-0">
-                    <div className="text-xs font-black uppercase tracking-wider text-slate-900">
-                      {activeInvoice.type === 'sale'
-                        ? 'فاتورة مبيعات رسمية'
-                        : activeInvoice.type === 'purchase'
-                        ? 'فاتورة مشتريات رسمية'
-                        : 'فاتورة مصروفات رسمية'}
-                    </div>
-
-                    <div className="mt-0.5 font-mono font-black text-slate-900 text-base sm:text-lg">
-                      {activeInvoice.invoiceNumber}
-                    </div>
-
-                    <div className="text-[11px] text-slate-600 mt-1 border-t border-slate-300 pt-1 flex justify-between gap-3">
-                      <span className="font-semibold">التاريخ:</span>
-                      <span className="font-mono">{activeInvoice.date}</span>
-                    </div>
-                  </div>
-                </div>
+                  </>
+                )}
               </div>
+              <DocWords amount={activeInvoice.totalAmount} settings={settings} />
 
-              {/* Invoice Meta Table */}
-              <div className="space-y-4 text-xs sm:text-sm text-slate-800">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-300">
-                  <div>
-                    <span className="text-slate-500 block text-[11px]">اسم العميل / المورد / الحساب:</span>
-                    <span className="font-black text-slate-950 text-sm">{activeInvoice.partyName}</span>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 block text-[11px]">رقم الفاتورة الورقية المطابقة:</span>
-                    <span className="font-bold text-slate-900 font-mono text-sm">{activeInvoice.invoiceNumber}</span>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 block text-[11px]">حالة السداد:</span>
-                    <span className="font-bold">
-                      {activeInvoice.paymentStatus === 'paid'
-                        ? 'مسددة بالكامل فوراً'
-                        : activeInvoice.paymentStatus === 'credit'
-                        ? 'آجل على الحساب بالكامل'
-                        : 'مسددة جزئياً'}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 block text-[11px]">الخزينة / طريقة السداد:</span>
-                    <span className="font-semibold text-slate-800">
-                      {activeInvoice.paidAmount > 0
-                        ? `${getTreasuryName(activeInvoice.treasuryId)} (${
-                            activeInvoice.paymentMethod === 'cash'
-                              ? 'نقداً'
-                              : activeInvoice.paymentMethod === 'bank_transfer'
-                              ? 'تحويل مصرفي'
-                              : 'بطاقة'
-                          })`
-                        : 'غير مسدد (آجل)'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Financial Details Table */}
-                <div className="border-2 border-slate-900 rounded-xl overflow-hidden mt-3">
-                  <div className="bg-slate-900 text-white p-2 font-bold text-xs flex justify-between items-center">
-                    <span>بيان المبالغ والقيم المالية</span>
-                    <span>العملة: {settings.currency}</span>
-                  </div>
-
-                  <table className="w-full text-right border-collapse">
+              {printableManualRows.length > 0 && (
+                <>
+                  <DocSectionTitle>تفاصيل الأصناف</DocSectionTitle>
+                  <table className="sf-table">
+                    <thead>
+                      <tr>
+                        <th className="c" style={{ width: 44 }}>#</th>
+                        <th>الصنف / البيان</th>
+                        <th className="n" style={{ width: 90 }}>الكمية</th>
+                        <th className="n" style={{ width: 100 }}>سعر الوحدة</th>
+                        <th className="n" style={{ width: 110 }}>الإجمالي</th>
+                      </tr>
+                    </thead>
                     <tbody>
-                      <tr className="border-b border-slate-300 bg-white">
-                        <td className="p-2.5 font-semibold text-slate-700 w-1/2">القيمة الإجمالية للفاتورة:</td>
-                        <td className="p-2.5 font-black text-slate-950 text-base text-left font-mono">
-                          {activeInvoice.totalAmount.toLocaleString()} {settings.currency}
-                        </td>
-                      </tr>
-
-                      <tr className="border-b border-slate-300 bg-emerald-50/50">
-                        <td className="p-2.5 font-semibold text-emerald-900">المبلغ المسدد والواصل فوراً:</td>
-                        <td className="p-2.5 font-bold text-emerald-700 text-left font-mono">
-                          {activeInvoice.paidAmount.toLocaleString()} {settings.currency}
-                        </td>
-                      </tr>
-
-                      <tr className="bg-white">
-                        <td className="p-2.5 font-semibold text-slate-700">المتبقي على الحساب (دين آجل):</td>
-                        <td className="p-2.5 font-black text-rose-600 text-base text-left font-mono">
-                          {(activeInvoice.totalAmount - activeInvoice.paidAmount).toLocaleString()} {settings.currency}
-                        </td>
-                      </tr>
+                      {printableManualRows.map((row, idx) => (
+                        <tr key={idx}>
+                          <td className="c"><Num>{row.serial || idx + 1}</Num></td>
+                          <td>{row.name}</td>
+                          <td className="n"><Num>{row.quantity}</Num>{row.quantity && row.unit ? ` ${row.unit}` : ''}</td>
+                          <td className="n"><Num>{row.unitPrice ? formatMoney(row.unitPrice) : ''}</Num></td>
+                          <td className="n"><Num>{row.totalPrice ? formatMoney(row.totalPrice) : ''}</Num></td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
-                </div>
+                </>
+              )}
 
-                {/* Manual Items Table (Dedicated space above Notes: رقم تسلسلي - الصنف - الكمية - سعر الوحدة - السعر الإجمالي) */}
-                {printableManualRows.length > 0 && (
-                  <div className="border-2 border-slate-900 rounded-xl overflow-hidden mt-3">
-                    <div className="bg-slate-100 border-b-2 border-slate-900 px-3 py-1.5 font-bold text-xs text-slate-900 flex justify-between items-center">
-                      <span>جدول الأصناف</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowManualItemsEditor((prev) => !prev)}
-                        className="no-print text-[11px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
-                      >
-                        {showManualItemsEditor ? 'إخفاء محرر الجدول' : 'تعبئة / تعديل الأصناف يدوياً'}
-                      </button>
-                    </div>
+              <DocNote label="البيان / الملاحظات" text={activeInvoice.notes} />
+              <DocNote text={invoiceClosingText(settings)} variant="boxed" />
 
-                    <table className="w-full text-right border-collapse text-xs">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-400 text-slate-900">
-                          <th className="py-2 px-2 font-black border-l border-slate-300 w-20 text-center">
-                            رقم تسلسلي
-                          </th>
-                          <th className="py-2 px-3 font-black border-l border-slate-300">
-                            الصنف
-                          </th>
-                          <th className="py-2 px-2 font-black border-l border-slate-300 w-20 text-center">
-                            الكمية
-                          </th>
-                          <th className="py-2 px-2 font-black border-l border-slate-300 w-24 text-center">
-                            سعر الوحدة
-                          </th>
-                          <th className="py-2 px-2 font-black w-28 text-center">
-                            السعر الإجمالي
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {printableManualRows.map((row, idx) => (
-                          <tr key={idx} className="border-b border-slate-300 last:border-b-0 bg-white h-8">
-                            <td className="py-1.5 px-2 border-l border-slate-300 text-center font-mono font-semibold text-slate-800">
-                              {row.serial || '\u00A0'}
-                            </td>
-                            <td className="py-1.5 px-3 border-l border-slate-300 font-medium text-slate-900">
-                              {row.name || '\u00A0'}
-                            </td>
-                            <td className="py-1.5 px-2 border-l border-slate-300 text-center font-mono text-slate-800">
-                              {row.quantity || '\u00A0'}
-                            </td>
-                            <td className="py-1.5 px-2 border-l border-slate-300 text-center font-mono text-slate-800">
-                              {row.unitPrice || '\u00A0'}
-                            </td>
-                            <td className="py-1.5 px-2 text-center font-mono font-bold text-slate-900">
-                              {row.totalPrice || '\u00A0'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {/* Notes */}
-                {activeInvoice.notes && (
-                  <div className="p-2.5 bg-slate-50 border border-slate-300 rounded-xl">
-                    <span className="font-bold text-slate-700 block text-xs mb-0.5">البيان والملاحظات:</span>
-                    <p className="text-slate-800 leading-relaxed text-xs">{activeInvoice.notes}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Official Signatures Section (Configurable labels from settings) */}
-              <div className="mt-8 pt-3 grid grid-cols-2 gap-8 text-center text-xs text-slate-700">
-                <div className="flex flex-col justify-between h-20 border-t-2 border-slate-800 pt-2">
-                  <span className="font-bold text-slate-900">{printStyles.recipientLabel}</span>
-                  <span className="text-[11px] text-slate-400">التوقيع: .......................................</span>
-                </div>
-
-                <div className="flex flex-col justify-between h-20 border-t-2 border-slate-800 pt-2">
-                  <span className="font-bold text-slate-900">{printStyles.auditorLabel}</span>
-                </div>
-              </div>
-
-              {/* Metadata Footer */}
-              <div className="mt-5 pt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                <span>تم الإصدار عبر: {settings.companyName} (A4)</span>
-                <span>وقت الطباعة: {new Date().toLocaleString('ar-LY')}</span>
-              </div>
-            </div>
+              <DocSignatures labels={[printStyles.recipientLabel, printStyles.auditorLabel]} />
+              <DocFooter />
+            </DocPage>
           )}
 
-          {/* ========================================================================= */}
-          {/* OPTION B: VOUCHER SHEET (A5 Landscape or A4 Portrait)                      */}
-          {/* ========================================================================= */}
           {voucher && (
-            <div
-              id={isVoucherA5 ? 'printableA5LandscapePage' : 'printableA4Page'}
-              className={`w-full max-w-[210mm] mx-auto bg-white border border-slate-300 shadow-md print:shadow-none print:border-none p-4 sm:p-6 rounded-2xl print:rounded-none ${
-                isVoucherA5 ? 'a5-landscape-sheet' : 'a4-paper-sheet'
-              } text-slate-900 flex flex-col justify-between`}
-              style={isVoucherA5 ? { minHeight: '142mm' } : {}}
-            >
-              {/* Top Header */}
-              <div>
-                <div className="border-b-2 border-slate-900 pb-2.5 mb-3">
-                  <div className="flex items-center justify-between gap-3">
-                    {/* Company Identity */}
-                    <div className="flex items-center gap-2.5 text-right">
-                      {printStyles.showLogo && (
-                        <>
-                          {settings.logoUrl ? (
-                            <div
-                              className={`${printStyles.logoWrapperClass} rounded-lg overflow-hidden flex items-center justify-center p-0.5 bg-white border border-slate-200 shrink-0`}
-                            >
-                              <img
-                                src={settings.logoUrl}
-                                alt={settings.companyName}
-                                className={printStyles.logoImgClass}
-                              />
-                            </div>
-                          ) : (
-                            <div
-                              className={`${printStyles.logoWrapperClass} rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0`}
-                            >
-                              <Building className={`${printStyles.fallbackIconClass} text-emerald-400`} />
-                            </div>
-                          )}
-                        </>
-                      )}
+            <DocPage settings={settings} paper={isVoucherA5 ? 'A5_landscape' : 'A4'}>
+              <DocHeader
+                settings={settings}
+                compact={isVoucherA5}
+                title={voucher.type === 'receipt' ? 'سند قبض' : 'سند صرف'}
+                meta={[
+                  { label: 'رقم السند', value: <Num>{voucher.voucherNumber}</Num> },
+                  { label: 'التاريخ', value: <Num>{voucher.date}</Num> },
+                ]}
+              />
 
-                      <div>
-                        <h1 className="text-lg font-black text-slate-950 tracking-tight leading-tight">
-                          {settings.companyName}
-                        </h1>
-                        <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5 font-mono">
-                          {printStyles.showAddressPhone && settings.phone && <span>هاتف: {settings.phone}</span>}
-                          {printStyles.showTaxAndCR && settings.commercialRegister && (
-                            <span>• س.ت: {settings.commercialRegister}</span>
-                          )}
-                          {printStyles.showAddressPhone && settings.address && (
-                            <span>• {settings.address}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+              <div className="sf-bigamount">
+                <span className="sf-bigamount-l">المبلغ</span>
+                <span className="sf-bigamount-v">
+                  <Money value={voucher.amount} currency={settings.currency} />
+                </span>
+              </div>
 
-                    {/* Voucher Badge & Serial Box */}
-                    <div className="text-center bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-1.5 min-w-[190px] shrink-0">
-                      <div className="text-xs font-black uppercase tracking-wider text-slate-900">
-                        {voucher.type === 'receipt' ? 'سند قبض مالي معتمد' : 'سند صرف مالي معتمد'}
-                      </div>
-                      <div className="font-mono font-black text-slate-950 text-base">
-                        {voucher.voucherNumber}
-                      </div>
-                      <div className="text-[10px] text-slate-600 border-t border-slate-300 mt-0.5 pt-0.5 flex justify-between gap-2">
-                        <span className="font-semibold">التاريخ:</span>
-                        <span className="font-mono">{voucher.date}</span>
-                      </div>
-                    </div>
-                  </div>
+              <div className="sf-voucher-body">
+                <div>
+                  {voucher.type === 'receipt' ? 'استلمنا من السيد/ السادة: ' : 'صرفنا إلى السيد/ السادة: '}
+                  <b>{voucherCounterparty}</b>
                 </div>
-
-                {/* Horizontal Voucher Body */}
-                <div className="grid grid-cols-12 gap-3 items-stretch text-xs">
-                  {/* Beneficiary & Payment Method */}
-                  <div className="col-span-12 sm:col-span-7 bg-slate-50 p-3 rounded-xl border border-slate-300 flex flex-col justify-between space-y-2">
-                    <div className="border-b border-slate-200 pb-1.5">
-                      <span className="text-slate-500 block text-[11px] font-semibold">
-                        {voucher.type === 'receipt'
-                          ? 'وصلنا واستلمنا من السيد / السادة:'
-                          : 'صرفنا وأدينا إلى السيد / السادة:'}
-                      </span>
-                      <span className="font-black text-slate-950 text-base block mt-0.5">
-                        {voucher.partyName || voucher.employeeName || 'حساب نقدي مباشر'}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-[11px] pt-0.5">
-                      <div>
-                        <span className="text-slate-500 block text-[10px]">طريقة السداد:</span>
-                        <span className="font-bold text-slate-900">
-                          {voucher.paymentMethod === 'cash'
-                            ? 'نقداً'
-                            : voucher.paymentMethod === 'bank_transfer'
-                            ? 'تحويل مصرفي'
-                            : 'بطاقة مصرفية'}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-slate-500 block text-[10px]">الخزينة / الحساب:</span>
-                        <span className="font-bold text-slate-900">{getTreasuryName(voucher.treasuryId)}</span>
-                      </div>
-
-                      {voucher.referenceInvoiceNumber && (
-                        <div className="col-span-2 text-[10px] text-slate-600 border-t border-slate-200 pt-1">
-                          <span>مرتبط بالفاتورة رقم: </span>
-                          <span className="font-mono font-bold text-slate-900">{voucher.referenceInvoiceNumber}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Big Amount Card */}
-                  <div
-                    className={`col-span-12 sm:col-span-5 p-3 rounded-xl border-2 flex flex-col items-center justify-center text-center ${
-                      voucher.type === 'receipt'
-                        ? 'bg-emerald-50/70 border-emerald-600 text-emerald-950'
-                        : 'bg-rose-50/70 border-rose-600 text-rose-950'
-                    }`}
-                  >
-                    <span className="text-[11px] font-bold block">
-                      {voucher.type === 'receipt' ? 'المبلغ المستلم نقداً / مصرفياً' : 'المبلغ المصروف والمدفوع'}
-                    </span>
-                    <div className="text-2xl sm:text-3xl font-black font-mono mt-1">
-                      {voucher.amount.toLocaleString()}{' '}
-                      <span className="text-sm font-bold">{settings.currency}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Voucher Reason / Notes */}
-                {voucher.notes && (
-                  <div className="mt-2.5 p-2 bg-slate-50 border border-slate-300 rounded-xl text-xs">
-                    <span className="font-bold text-slate-700 inline-block ml-1 text-[11px]">وذلك عن (البيان):</span>
-                    <span className="text-slate-900">{voucher.notes}</span>
+                {settings.showAmountInWords !== false && (
+                  <div>
+                    مبلغاً وقدره: <b>{amountWordsText}</b>
                   </div>
                 )}
-              </div>
-
-              {/* Bottom Area: Terms & Signatures */}
-              <div className="mt-3 pt-2 border-t border-slate-200">
-                <div className="grid grid-cols-2 gap-8 text-center text-xs text-slate-700">
-                  <div className="flex flex-col justify-between h-16 border-t-2 border-slate-800 pt-1.5">
-                    <span className="font-bold text-slate-900 text-xs">{printStyles.recipientLabel}</span>
-                    <span className="text-[10px] text-slate-400">التوقيع: .......................................</span>
-                  </div>
-
-                  <div className="flex flex-col justify-between h-16 border-t-2 border-slate-800 pt-1.5">
-                    <span className="font-bold text-slate-900 text-xs">{printStyles.auditorLabel}</span>
-                  </div>
+                <div>
+                  وذلك عن: <b>{voucherReason}</b>
                 </div>
-
-                {/* Footer Metadata */}
-                <div className="mt-2 pt-1 border-t border-slate-200 flex items-center justify-between text-[9px] text-slate-400 font-mono">
-                  <span>
-                    تم الإصدار عبر: {settings.companyName} ({isVoucherA5 ? 'A5 أفقي' : 'A4'})
-                  </span>
-                  <span>وقت الطباعة: {new Date().toLocaleString('ar-LY')}</span>
+                <div>
+                  طريقة الدفع: <b>{paymentLine(voucher.paymentMethod, voucher.treasuryId)}</b>
                 </div>
               </div>
-            </div>
+
+              <DocSignatures
+                labels={
+                  voucher.type === 'receipt'
+                    ? [printStyles.auditorLabel, 'توقيع الدافع']
+                    : [printStyles.auditorLabel, 'توقيع المستلم']
+                }
+              />
+              <DocFooter />
+            </DocPage>
           )}
         </div>
       </div>
