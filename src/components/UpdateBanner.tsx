@@ -24,7 +24,7 @@ export const UpdateBanner: React.FC = () => {
 
   return (
     <div className="no-print bg-emerald-700 text-white text-xs">
-      <div className="max-w-7xl mx-auto px-4 py-2 flex items-center gap-3">
+      <div className="max-w-[1920px] mx-auto px-4 py-2 flex items-center gap-3">
         <DownloadCloud className="w-4 h-4 shrink-0" />
         <span className="font-bold">الإصدار الجديد {status.version} جاهز للتثبيت.</span>
         <span className="text-emerald-100 hidden sm:inline">سيُثبَّت تلقائياً عند إغلاق البرنامج، أو الآن بإعادة التشغيل.</span>

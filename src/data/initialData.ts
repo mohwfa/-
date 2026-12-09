@@ -37,7 +37,7 @@ export const initialCompanySettings: CompanySettings = {
 export const initialParties: Party[] = [
   {
     id: 'party_cash',
-    name: 'حساب نقدي (زبون عابر / مشتريات نقدية)',
+    name: 'حساب نقدي',
     type: 'both',
     phone: '-',
     address: 'المحل / نقدي',
@@ -207,7 +207,7 @@ export const initialInvoices: Invoice[] = [
     invoiceNumber: 'INV-1043',
     type: 'sale',
     partyId: 'party_cash',
-    partyName: 'حساب نقدي (زبون عابر / مشتريات نقدية)',
+    partyName: 'حساب نقدي',
     date: '2026-10-12',
     totalAmount: 650,
     paymentStatus: 'paid',
@@ -240,7 +240,7 @@ export const initialInvoices: Invoice[] = [
     type: 'expense',
     expenseCategory: 'صيانة ومرافق',
     partyId: 'party_cash',
-    partyName: 'حساب نقدي (زبون عابر / مشتريات نقدية)',
+    partyName: 'حساب نقدي',
     date: '2026-10-14',
     totalAmount: 320,
     paymentStatus: 'paid',

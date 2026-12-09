@@ -42,6 +42,7 @@ export interface InvoiceManualItem {
 export interface Invoice {
   id: string;
   invoiceNumber: string; // المطابق لرقم الفاتورة الورقية
+  bookNumber?: string; // رقم الدفتر الورقي (عادة تاريخ بداية الدفتر مثل 9/12/2026)
   type: InvoiceType;
   expenseCategory?: string; // في حال كانت فاتورة مصروفات (إيجار، صيانة، بضاعة، إلخ)
   partyId: string; // معرف العميل أو المورد أو الحساب النقدي
@@ -241,7 +242,15 @@ export interface CompanySettings {
 
   // تطبيق لون الهوية على واجهة البرنامج أيضاً (افتراضياً نعم)
   applyBrandToUi?: boolean;
+
+  // مظهر البرنامج: فاتح / داكن / حسب إعداد ويندوز
+  theme?: ThemeMode;
+
+  // رقم الدفتر الورقي في فواتير المبيعات (افتراضياً مفعّل)
+  enableSalesBookNumber?: boolean;
 }
+
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type DocHeaderStyle = 'line' | 'band' | 'centered';
 

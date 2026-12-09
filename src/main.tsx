@@ -8,6 +8,7 @@ import '@fontsource/cairo/800.css';
 import '@fontsource/cairo/900.css';
 import App from './App.tsx';
 import './index.css';
+import './theme-dark.css';
 import { loadBundle } from './utils/storage';
 
 // إلغاء إمكانية تغيير الأرقام في حقول الإدخال عبر عجلة التمرير في الفأرة (Disable number change on mouse wheel)

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { partyDisplayName } from '../../utils/partyLabels';
 import { Invoice, InvoiceType, Voucher, Party } from '../../types';
 import {
   Wallet,
@@ -210,18 +211,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="space-y-6">
-      {onCustomize && (
-        <div className="flex justify-end -mt-2 -mb-4">
-          <button
-            type="button"
-            onClick={onCustomize}
-            className="text-[11px] font-bold text-slate-500 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>تخصيص الشاشة الرئيسية</span>
-          </button>
-        </div>
-      )}
       {/* Welcome & Liquidity Hero Banner */}
       {show('welcomeBanner') && (
       <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 rounded-3xl p-6 sm:p-7 text-white shadow-lg relative overflow-hidden">
@@ -684,9 +673,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onChange={(e) => setQuickPartyId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
               >
-                {parties.map((p) => (
+                {parties
+                  .filter((p) => p.isSystem || p.type === 'both' || p.type === (quickType === 'sale' ? 'customer' : 'supplier'))
+                  .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} {p.isSystem ? '⚡' : ''}
+                    {partyDisplayName(p.id, p.name, quickType)} {p.isSystem ? '⚡' : ''}
                   </option>
                 ))}
               </select>
@@ -745,7 +736,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </span>
                     </div>
                     <div className="text-slate-600 mt-1">
-                      {inv.partyName} • <span className="text-slate-400">{inv.date}</span>
+                      {partyDisplayName(inv.partyId, inv.partyName, inv.type)} • <span className="text-slate-400">{inv.date}</span>
                     </div>
                   </div>
 
@@ -832,6 +823,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
         )}
       </div>
+      )}
+
+      {onCustomize && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={onCustomize}
+            className="text-[11px] font-bold text-slate-500 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>تخصيص الشاشة الرئيسية</span>
+          </button>
+        </div>
       )}
 
       {/* Statement Modal for Dashboard Quick Action */}

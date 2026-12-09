@@ -1519,7 +1519,7 @@ export const AppProvider: React.FC<{ children: ReactNode; initialBundle: SingleC
       // Complete clean factory reset
       const cleanCashParty: Party = {
         id: 'party_cash',
-        name: 'حساب نقدي (زبون عابر / مشتريات نقدية)',
+        name: 'حساب نقدي',
         type: 'both',
         phone: '-',
         address: 'المحل / نقدي',

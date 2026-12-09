@@ -4,6 +4,7 @@
  * فنعيد تعريف هذه المتغيرات بدرجات مشتقة من لون الهوية.
  */
 import { useEffect } from 'react';
+import type { ThemeMode } from '../types';
 
 const DEFAULT_UI_COLOR = '#047857';
 const STYLE_ID = 'sf-brand-theme';
@@ -55,4 +56,21 @@ export function useBrandTheme(color: string | undefined, enabled: boolean) {
     }
     el.textContent = brandThemeCss(color!);
   }, [color, enabled]);
+}
+
+/** تطبيق المظهر الفاتح أو الداكن على الواجهة (لا يؤثر على المطبوعات) */
+export function useThemeMode(mode: ThemeMode | undefined) {
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const dark = mode === 'dark' || (mode === 'system' && !!media?.matches);
+      root.classList.toggle('dark', dark);
+    };
+    apply();
+    if (mode === 'system' && media) {
+      media.addEventListener('change', apply);
+      return () => media.removeEventListener('change', apply);
+    }
+  }, [mode]);
 }

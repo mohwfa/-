@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { CASH_PARTY_ID, cashPartyLabel, partyDisplayName, todayBookLabel } from '../../utils/partyLabels';
 import { useApp } from '../../context/AppContext';
 import { Invoice, InvoiceManualItem, InvoiceType, PartyType, PaymentMethod } from '../../types';
 import { sanitizeManualItems, computeManualItemTotal } from '../../utils/invoicePrintItems';
@@ -40,6 +41,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 }) => {
   const {
     parties,
+    invoices,
     treasuries,
     employees,
     settings,
@@ -51,6 +53,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   } = useApp();
 
   const [type, setType] = useState<InvoiceType>(initialType);
+  const bookEnabled = settings.enableSalesBookNumber !== false;
+  // آخر رقم دفتر مستخدم في فواتير المبيعات (الدفتر الحالي)
+  const lastSalesBook = () =>
+    [...invoices]
+      .filter((i) => i.type === 'sale' && i.bookNumber)
+      .sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || ''))[0]?.bookNumber || '';
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [partyId, setPartyId] = useState('');
   const [date, setDate] = useState(new Date().toISOString().substring(0, 10));
@@ -84,6 +92,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
   const [manualItems, setManualItems] = useState<InvoiceManualItem[]>([]);
   const [notes, setNotes] = useState('');
+  const [bookNumber, setBookNumber] = useState('');
 
   // Pre-fill when editing or opening
   useEffect(() => {
@@ -105,6 +114,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       setCommissionMonth(invoiceToEdit.commissionMonth || invoiceToEdit.date.substring(0, 7));
       setManualItems(invoiceToEdit.manualItems ? invoiceToEdit.manualItems.map((item) => ({ ...item })) : []);
       setNotes(invoiceToEdit.notes || '');
+      setBookNumber(invoiceToEdit.bookNumber || '');
     } else {
       setType(initialType);
       const prefix = initialType === 'sale' ? 'INV-' : initialType === 'purchase' ? 'PUR-' : 'EXP-';
@@ -116,7 +126,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       setPaidAmount('');
       setPaymentStatus('paid');
       setPaymentMethod('cash');
-      setTreasuryId(treasuries[0]?.id || '');
+      setTreasuryId((treasuries.find((t) => t.type === 'cash') || treasuries[0])?.id || '');
       setHasEmployeeCommission(false);
       setEmployeeId(employees[0]?.id || '');
       setCommissionRate(5);
@@ -124,6 +134,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       setCommissionMonth(new Date().toISOString().substring(0, 7));
       setManualItems([]);
       setNotes('');
+      setBookNumber(lastSalesBook() || todayBookLabel());
     }
   }, [invoiceToEdit, isOpen, initialType, parties, treasuries, employees, settings.expenseCategories]);
 
@@ -247,6 +258,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
     const invoicePayload: Omit<Invoice, 'id' | 'createdAt' | 'createdBy'> = {
       invoiceNumber: invoiceNumber.trim(),
+      bookNumber: type === 'sale' && bookEnabled && bookNumber.trim() ? bookNumber.trim() : undefined,
       type,
       expenseCategory: type === 'expense' ? expenseCategory : undefined,
       partyId,
@@ -301,11 +313,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   };
 
   const relevantParties = parties.filter((p) => {
-    if (p.id === 'party_cash') return true;
+    if (p.id === CASH_PARTY_ID) return true;
     if (type === 'sale') return p.type === 'customer' || p.type === 'both';
-    if (type === 'purchase') return p.type === 'supplier' || p.type === 'both';
-    return true;
+    return p.type === 'supplier' || p.type === 'both';
   });
+
+  // الخزائن المناسبة لطريقة السداد: النقدي للخزائن النقدية، والتحويل/البطاقة للمصارف
+  const methodTreasuries = treasuries.filter((t) => (paymentMethod === 'cash' ? t.type === 'cash' : t.type !== 'cash'));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs no-print">
@@ -385,7 +399,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 type="text"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="مثال: INV-1042 أو رقم الدفتر الورقي"
+                placeholder="مثال: 1042"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-sm"
               />
             </div>
@@ -401,34 +415,55 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           </div>
 
+          {type === 'sale' && bookEnabled && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-bold text-slate-700">
+                  رقم الدفتر <span className="font-normal text-slate-500">(اختياري — عادةً تاريخ بدء الدفتر الورقي)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setBookNumber(todayBookLabel())}
+                  className="text-xs font-bold text-amber-700 hover:text-amber-800 hover:underline"
+                >
+                  📒 بدأت دفتراً جديداً اليوم
+                </button>
+              </div>
+              <input
+                type="text"
+                value={bookNumber}
+                onChange={(e) => setBookNumber(e.target.value)}
+                placeholder="مثال: 9/12/2026"
+                dir="ltr"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-sm text-right"
+              />
+            </div>
+          )}
+
           {/* Secondary Row: Party (Customer / Supplier / Cash Account) + Quick Add Button */}
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <label className="block text-xs font-bold text-slate-700">
-                {type === 'sale'
-                  ? 'اسم العميل / المشتري'
-                  : type === 'purchase'
-                  ? 'اسم المورد / البائع'
-                  : 'الجهة / حساب المصروف'}
+                {type === 'sale' ? 'اسم الزبون' : 'اسم المورد'}
               </label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    setNewPartyType(type === 'purchase' ? 'supplier' : 'customer');
+                    setNewPartyType(type === 'sale' ? 'customer' : 'supplier');
                     setShowAddPartyModal(true);
                   }}
                   className="text-[11px] font-bold text-teal-700 hover:text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200 flex items-center gap-1 transition-colors"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  <span>+ إضافة {type === 'purchase' ? 'مورد' : 'عميل'} جديد فوراً</span>
+                  <span>+ {type === 'sale' ? 'زبون' : 'مورد'} جديد</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPartyId('party_cash')}
+                  onClick={() => setPartyId(CASH_PARTY_ID)}
                   className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1"
                 >
-                  ⚡ الحساب النقدي
+                  ⚡ {cashPartyLabel(type)}
                 </button>
               </div>
             </div>
@@ -440,7 +475,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             >
               {relevantParties.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} {p.type === 'both' ? '(حساب عام: مورد وعميل)' : ''} {p.phone && p.phone !== '-' ? `• ${p.phone}` : ''}
+                  {partyDisplayName(p.id, p.name, type)}
                 </option>
               ))}
             </select>
@@ -663,7 +698,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">طريقة السداد</label>
                   <select
                     value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                    onChange={(e) => {
+                      const m = e.target.value as PaymentMethod;
+                      setPaymentMethod(m);
+                      const fits = treasuries.filter((t) => (m === 'cash' ? t.type === 'cash' : t.type !== 'cash'));
+                      if (!fits.some((t) => t.id === treasuryId)) setTreasuryId(fits[0]?.id || '');
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
                   >
                     <option value="cash">نقدي (كاش)</option>
@@ -673,16 +713,23 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    {type === 'sale' ? 'الإيداع في خزينة/مصرف:' : 'الخصم من خزينة/مصرف:'}
+                    {paymentMethod === 'cash'
+                      ? type === 'sale'
+                        ? 'الإيداع في الخزينة:'
+                        : 'الصرف من الخزينة:'
+                      : type === 'sale'
+                      ? 'الإيداع في المصرف:'
+                      : 'الصرف من المصرف:'}
                   </label>
                   <select
                     value={treasuryId}
                     onChange={(e) => setTreasuryId(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-bold"
                   >
-                    {treasuries.map((t) => (
+                    {methodTreasuries.length === 0 && <option value="">لا يوجد — أضفه من «الخزائن والمصارف»</option>}
+                    {methodTreasuries.map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.name} ({t.type === 'cash' ? 'خزينة نقدية' : 'مصرف'})
+                        {t.name}
                       </option>
                     ))}
                   </select>

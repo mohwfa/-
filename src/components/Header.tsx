@@ -23,6 +23,8 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   History,
+  Moon,
+  Sun,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -54,7 +56,11 @@ export const Header: React.FC<HeaderProps> = ({
     lockSystem,
     fiscalYears,
     addToast,
+    updateSettings,
   } = useApp();
+  const isDark =
+    settings.theme === 'dark' ||
+    (settings.theme === 'system' && typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
 
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const settingsMenuRef = useRef<HTMLDivElement>(null);
@@ -90,7 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs no-print">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
+      <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
         {/* Left: Company Branding */}
         <div className="flex items-center gap-3">
           {settings.logoUrl ? (
@@ -121,6 +127,15 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Actions & Unified Settings Button */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {/* Light / dark toggle */}
+          <button
+            onClick={() => updateSettings({ theme: isDark ? 'light' : 'dark' })}
+            className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
+            title={isDark ? 'المظهر الفاتح' : 'المظهر الداكن'}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
           {/* About System Button */}
           <button
             onClick={onOpenAbout}

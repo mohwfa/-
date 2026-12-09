@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -58,9 +58,13 @@ function isSafeExternalUrl(url: string): boolean {
 }
 
 function createWindow() {
+  // نفتح النافذة بحجم مساحة العمل كاملة ثم نكبّرها، حتى تملأ الشاشة من أول تشغيل
+  const work = screen.getPrimaryDisplay().workArea;
   mainWindow = new BrowserWindow({
-    width: 1366,
-    height: 860,
+    x: work.x,
+    y: work.y,
+    width: Math.max(1024, work.width),
+    height: Math.max(680, work.height),
     minWidth: 1024,
     minHeight: 680,
     show: false,
@@ -76,7 +80,11 @@ function createWindow() {
     },
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  // يبدأ البرنامج بملء الشاشة
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.maximize();
+    mainWindow?.show();
+  });
 
   // الروابط الخارجية (واتساب، البريد...) تُفتح في المتصفح الافتراضي وليس داخل البرنامج
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

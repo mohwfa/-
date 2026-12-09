@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { partyDisplayName } from '../../utils/partyLabels';
 import { Invoice, InvoiceManualItem, Voucher } from '../../types';
 import {
   Printer,
@@ -179,7 +180,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({
       summary = `مستند: ${activeInvoice.type === 'sale' ? 'فاتورة مبيعات' : activeInvoice.type === 'purchase' ? 'فاتورة مشتريات' : 'فاتورة مصروفات'}
 الشركة: ${settings.companyName}
 رقم الفاتورة: ${activeInvoice.invoiceNumber}
-الجهة / العميل: ${activeInvoice.partyName}
+الجهة / العميل: ${partyDisplayName(activeInvoice.partyId, activeInvoice.partyName, activeInvoice.type)}
 التاريخ: ${activeInvoice.date}
 الإجمالي: ${activeInvoice.totalAmount} ${settings.currency}
 المسدد: ${activeInvoice.paidAmount} ${settings.currency}
@@ -209,8 +210,12 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
     ? Math.max(0, Number(activeInvoice.totalAmount) - Number(activeInvoice.paidAmount || 0))
     : 0;
 
+  // نقداً تكفي وحدها؛ للتحويل والبطاقة نذكر اسم المصرف لأنه يفيد المراجعة
+  const paymentLine = (m?: string, treasuryId?: string) =>
+    !m || m === 'cash' ? 'نقداً' : `${paymentMethodLabel(m)} - ${getTreasuryName(treasuryId)}`;
+
   const voucherCounterparty = voucher
-    ? voucher.partyName ||
+    ? (voucher.partyId ? partyDisplayName(voucher.partyId, voucher.partyName, voucher.type) : voucher.partyName) ||
       voucher.employeeName ||
       (voucher.subType === 'direct_deposit'
         ? 'إيداع مباشر في الخزينة'
@@ -558,6 +563,9 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
                 meta={[
                   { label: 'رقم الفاتورة', value: <Num>{activeInvoice.invoiceNumber}</Num> },
                   { label: 'التاريخ', value: <Num>{activeInvoice.date}</Num> },
+                  ...(activeInvoice.type === 'sale' && activeInvoice.bookNumber
+                    ? [{ label: 'رقم الدفتر', value: <Num>{activeInvoice.bookNumber}</Num> }]
+                    : []),
                 ]}
               />
 
@@ -565,7 +573,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
                 items={[
                   {
                     label: activeInvoice.type === 'sale' ? 'العميل:' : activeInvoice.type === 'purchase' ? 'المورد:' : 'الجهة:',
-                    value: activeInvoice.partyName,
+                    value: partyDisplayName(activeInvoice.partyId, activeInvoice.partyName, activeInvoice.type),
                   },
                   {
                     label: 'حالة السداد:',
@@ -580,7 +588,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
                   activeInvoice.paidAmount > 0
                     ? {
                         label: 'طريقة السداد:',
-                        value: `${paymentMethodLabel(activeInvoice.paymentMethod)} - ${getTreasuryName(activeInvoice.treasuryId)}`,
+                        value: paymentLine(activeInvoice.paymentMethod, activeInvoice.treasuryId),
                       }
                     : null,
                   activeInvoice.type === 'expense' && activeInvoice.expenseCategory
@@ -687,10 +695,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
                   وذلك عن: <b>{voucherReason}</b>
                 </div>
                 <div>
-                  طريقة الدفع: <b>{paymentMethodLabel(voucher.paymentMethod)}</b>
-                  {' · '}
-                  {voucher.type === 'receipt' ? 'إلى: ' : 'من: '}
-                  <b>{getTreasuryName(voucher.treasuryId)}</b>
+                  طريقة الدفع: <b>{paymentLine(voucher.paymentMethod, voucher.treasuryId)}</b>
                 </div>
               </div>
 

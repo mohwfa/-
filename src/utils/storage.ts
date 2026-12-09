@@ -155,7 +155,7 @@ export function createFreshBundle(): SingleCompanyBundle {
     parties: [
       {
         id: 'party_cash',
-        name: 'حساب نقدي (زبون عابر / مشتريات نقدية)',
+        name: 'حساب نقدي',
         type: 'both',
         phone: '-',
         address: 'نقدي',

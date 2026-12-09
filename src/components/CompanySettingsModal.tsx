@@ -39,6 +39,7 @@ import {
   DocHeaderStyle,
   DashboardWidgetKey,
   CompanySettings,
+  ThemeMode,
 } from '../types';
 import {
   DocPage,
@@ -130,9 +131,11 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
   );
   const [statementFooterNote, setStatementFooterNote] = useState(settings.statementFooterNote || '');
   const [brandColor, setBrandColor] = useState(settings.brandColor || DEFAULT_BRAND_COLOR);
+  const [theme, setTheme] = useState<ThemeMode>(settings.theme || 'light');
   const [applyBrandToUi, setApplyBrandToUi] = useState<boolean>(settings.applyBrandToUi !== false);
   const [docHeaderStyle, setDocHeaderStyle] = useState<DocHeaderStyle>(settings.docHeaderStyle || 'line');
   const [showAmountInWords, setShowAmountInWords] = useState<boolean>(settings.showAmountInWords !== false);
+  const [enableSalesBookNumber, setEnableSalesBookNumber] = useState<boolean>(settings.enableSalesBookNumber !== false);
   const [currencyName, setCurrencyName] = useState(settings.currencyName || '');
   const [currencyFractionName, setCurrencyFractionName] = useState(settings.currencyFractionName || '');
   const [currencyFractionUnits, setCurrencyFractionUnits] = useState<string>(
@@ -246,7 +249,9 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
       brandColor: /^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : DEFAULT_BRAND_COLOR,
       docHeaderStyle,
       applyBrandToUi,
+      theme,
       showAmountInWords,
+      enableSalesBookNumber,
       currencyName: currencyName.trim() || undefined,
       currencyFractionName: currencyFractionName.trim() || undefined,
       currencyFractionUnits: Number(currencyFractionUnits) > 1 ? Math.round(Number(currencyFractionUnits)) : undefined,
@@ -352,7 +357,7 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
             }`}
           >
             <LayoutDashboard className="w-4 h-4 text-emerald-600" />
-            <span>الشاشة الرئيسية</span>
+            <span>المظهر والشاشة الرئيسية</span>
           </button>
 
           <button
@@ -774,6 +779,24 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
                 </div>
               </div>
 
+              {/* رقم الدفتر الورقي */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="text-xs font-bold text-slate-900">
+                    إظهار خانة «رقم الدفتر» في فواتير المبيعات
+                    <span className="block font-normal text-slate-500 mt-0.5">
+                      لربط الفاتورة بالدفتر الورقي — عادةً تاريخ بدء الدفتر مثل 9/12/2026، ويظهر في الطباعة والبحث.
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={enableSalesBookNumber}
+                    onChange={(e) => setEnableSalesBookNumber(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                </label>
+              </div>
+
               {/* Section 6: Amount in words */}
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
                 <label className="flex items-center justify-between gap-2 cursor-pointer">
@@ -873,6 +896,35 @@ export const CompanySettingsModal: React.FC<CompanySettingsModalProps> = ({
           {/* ========================================================================= */}
           {activeTab === 'dashboard' && (
             <div className="space-y-3">
+              <p className="text-xs font-bold text-slate-900">مظهر البرنامج:</p>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                {(
+                  [
+                    ['light', 'فاتح', 'خلفية بيضاء'],
+                    ['dark', 'داكن', 'مريح للعين ليلاً'],
+                    ['system', 'حسب ويندوز', 'يتبع إعداد الجهاز'],
+                  ] as Array<[ThemeMode, string, string]>
+                ).map(([key, label, hint]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTheme(key)}
+                    className={`p-2.5 rounded-xl border text-right cursor-pointer transition-all ${
+                      theme === key
+                        ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
+                        : 'bg-white border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="font-bold text-slate-900 flex items-center justify-between">
+                      <span>{label}</span>
+                      {theme === key && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{hint}</div>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500">المطبوعات وملفات PDF تبقى دائماً بخلفية بيضاء.</p>
+              <div className="h-px bg-slate-200 my-1" />
               <p className="text-xs text-slate-600">اختر الأقسام التي تظهر في الشاشة الرئيسية (لوحة التحكم):</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {DASHBOARD_WIDGETS.map((w) => {

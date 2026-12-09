@@ -19,7 +19,7 @@ import { AboutSystemModal } from './components/AboutSystemModal';
 import { LockScreen } from './components/Auth/LockScreen';
 import { SetupWizard } from './components/Setup/SetupWizard';
 import { UpdateBanner } from './components/UpdateBanner';
-import { useBrandTheme } from './utils/brandTheme';
+import { useBrandTheme, useThemeMode } from './utils/brandTheme';
 import { BackupRestoreModal } from './components/Settings/BackupRestoreModal';
 import { Invoice, InvoiceType, Voucher, VoucherType } from './types';
 import { SingleCompanyBundle } from './utils/storage';
@@ -27,6 +27,7 @@ import { SingleCompanyBundle } from './utils/storage';
 function MainApp() {
   const { settings } = useApp();
   useBrandTheme(settings.brandColor, settings.applyBrandToUi !== false);
+  useThemeMode(settings.theme);
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
 
   // Modals state
@@ -123,7 +124,7 @@ function MainApp() {
         onOpenBackups={() => setIsBackupsOpen(true)}
       />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-4 p-3 sm:p-5 lg:p-6">
+      <div className="flex-1 max-w-[1920px] w-full mx-auto flex flex-col lg:flex-row gap-4 p-3 sm:p-5 lg:p-6">
         <Sidebar currentTab={currentTab} onSelectTab={(tab) => setCurrentTab(tab)} />
 
         <main className="flex-1 min-w-0">

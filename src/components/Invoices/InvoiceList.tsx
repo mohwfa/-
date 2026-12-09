@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { partyDisplayName } from '../../utils/partyLabels';
 import { Invoice, InvoiceType } from '../../types';
 import {
   Receipt,
@@ -41,10 +42,11 @@ export const InvoiceList: React.FC<InvoiceListProps> = ({
       if (searchTerm.trim()) {
         const query = searchTerm.toLowerCase();
         const matchesNum = inv.invoiceNumber.toLowerCase().includes(query);
-        const matchesParty = inv.partyName.toLowerCase().includes(query);
+        const matchesParty = partyDisplayName(inv.partyId, inv.partyName, inv.type).toLowerCase().includes(query);
+        const matchesBook = (inv.bookNumber || '').toLowerCase().includes(query);
         const matchesNotes = inv.notes?.toLowerCase().includes(query);
         const matchesEmp = inv.employeeName?.toLowerCase().includes(query);
-        if (!matchesNum && !matchesParty && !matchesNotes && !matchesEmp) return false;
+        if (!matchesNum && !matchesParty && !matchesBook && !matchesNotes && !matchesEmp) return false;
       }
       return true;
     });
@@ -248,6 +250,11 @@ export const InvoiceList: React.FC<InvoiceListProps> = ({
                     <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-900 text-xs sm:text-sm">
                         {inv.invoiceNumber}
+                        {inv.bookNumber && (
+                          <span className="block text-[11px] font-normal text-amber-700" title="رقم الدفتر الورقي">
+                            دفتر {inv.bookNumber}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border ${badgeType}`}>
@@ -255,7 +262,7 @@ export const InvoiceList: React.FC<InvoiceListProps> = ({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 font-medium text-slate-800">
-                        {inv.partyName}
+                        {partyDisplayName(inv.partyId, inv.partyName, inv.type)}
                         {inv.notes && (
                           <span className="block text-[11px] text-slate-400 truncate max-w-xs">{inv.notes}</span>
                         )}
