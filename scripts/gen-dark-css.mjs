@@ -4,8 +4,9 @@
 // الطباعة لا تتأثر لأنها تُنشأ في مستند منفصل بدون هذا الصنف.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 const OUT = path.join(SRC, 'theme-dark.css');
 
