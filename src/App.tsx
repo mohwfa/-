@@ -8,6 +8,7 @@ import { InvoiceList } from './components/Invoices/InvoiceList';
 import { InvoiceModal } from './components/Invoices/InvoiceModal';
 import { VoucherList } from './components/Vouchers/VoucherList';
 import { VoucherModal } from './components/Vouchers/VoucherModal';
+import { PartnerList } from './components/Partners/PartnerList';
 import { TreasuryList } from './components/Treasuries/TreasuryList';
 import { PartyList } from './components/Parties/PartyList';
 import { EmployeeList } from './components/Employees/EmployeeList';
@@ -24,7 +25,7 @@ import { LicenseProvider } from './context/LicenseContext';
 import { LicenseBanner, ActivationModal } from './components/License/LicenseUI';
 import { useBrandTheme, useThemeMode } from './utils/brandTheme';
 import { BackupRestoreModal } from './components/Settings/BackupRestoreModal';
-import { Invoice, InvoiceType, Voucher, VoucherType } from './types';
+import { Invoice, InvoiceType, Voucher, VoucherSubType, VoucherType } from './types';
 import { SingleCompanyBundle } from './utils/storage';
 
 function MainApp() {
@@ -42,6 +43,7 @@ function MainApp() {
   const [voucherToEdit, setVoucherToEdit] = useState<Voucher | null>(null);
   const [voucherInitialType, setVoucherInitialType] = useState<VoucherType>('receipt');
   const [voucherInitialPartyId, setVoucherInitialPartyId] = useState<string | undefined>(undefined);
+  const [voucherInitialSubType, setVoucherInitialSubType] = useState<VoucherSubType | undefined>(undefined);
 
   const [isCompanySettingsOpen, setIsCompanySettingsOpen] = useState(false);
   const [companySettingsInitialTab, setCompanySettingsInitialTab] = useState<
@@ -79,10 +81,11 @@ function MainApp() {
     setIsPrintModalOpen(true);
   };
 
-  const handleOpenNewVoucher = (type: VoucherType = 'receipt') => {
+  const handleOpenNewVoucher = (type: VoucherType = 'receipt', subType?: VoucherSubType) => {
     setVoucherToEdit(null);
     setVoucherInitialType(type);
     setVoucherInitialPartyId(undefined);
+    setVoucherInitialSubType(subType);
     setIsVoucherModalOpen(true);
   };
 
@@ -101,6 +104,7 @@ function MainApp() {
     setVoucherToEdit(null);
     setVoucherInitialType(type);
     setVoucherInitialPartyId(partyId);
+    setVoucherInitialSubType(undefined);
     setCurrentTab('vouchers');
     setIsVoucherModalOpen(true);
   };
@@ -169,6 +173,10 @@ function MainApp() {
 
           {currentTab === 'employees' && <EmployeeList />}
 
+          {currentTab === 'partners' && (
+            <PartnerList onNewVoucher={(t, st) => handleOpenNewVoucher(t, st)} onPrintVoucher={handlePrintVoucher} />
+          )}
+
           {currentTab === 'reports' && <ReportsView />}
 
           {currentTab === 'users' && <UserManagement />}
@@ -199,6 +207,7 @@ function MainApp() {
         voucherToEdit={voucherToEdit}
         initialType={voucherInitialType}
         initialPartyId={voucherInitialPartyId}
+        initialSubType={voucherInitialSubType}
         onSavedAndPrint={(savedV) => {
           handlePrintVoucher(savedV);
         }}

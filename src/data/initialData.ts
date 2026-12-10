@@ -1,4 +1,4 @@
-import { CompanySettings, Employee, EmployeeTransaction, Invoice, Item, Party, Treasury, User, Voucher } from '../types';
+import { CompanySettings, Employee, EmployeeTransaction, Invoice, Item, Partner, Party, Treasury, User, Voucher } from '../types';
 
 export const initialItems: Item[] = [
   { id: 'item_cement', name: 'أسمنت', unit: 'كيس', usage: 'both', createdAt: '2026-01-01' },
@@ -297,7 +297,41 @@ export const initialInvoices: Invoice[] = [
   },
 ];
 
+export const initialPartners: Partner[] = [
+  { id: 'partner_1', name: 'أحمد سالم', phone: '0912223344', sharePercent: 60, createdAt: '2026-01-01' },
+  { id: 'partner_2', name: 'خالد عمر', sharePercent: 40, createdAt: '2026-01-01' },
+];
+
+const ownerVoucher = (
+  id: string,
+  num: string,
+  subType: 'owner_withdrawal' | 'owner_deposit',
+  partner: Partner,
+  amount: number,
+  date: string,
+  notes: string
+): Voucher => ({
+  id,
+  voucherNumber: num,
+  type: subType === 'owner_withdrawal' ? 'payment' : 'receipt',
+  subType,
+  partyType: 'partner',
+  partnerId: partner.id,
+  partnerName: partner.name,
+  amount,
+  paymentMethod: 'cash',
+  treasuryId: 'treasury_1',
+  date,
+  notes,
+  createdBy: 'المدير العام',
+  createdAt: `${date}T12:00:00Z`,
+});
+
 export const initialVouchers: Voucher[] = [
+  ownerVoucher('vouch_own_1', 'OWN-2026-001', 'owner_withdrawal', initialPartners[0], 3000, '2026-10-01', 'سحب شهري'),
+  ownerVoucher('vouch_own_2', 'OWN-2026-002', 'owner_withdrawal', initialPartners[1], 2000, '2026-10-03', 'سحب شهري'),
+  ownerVoucher('vouch_own_3', 'OWN-2026-003', 'owner_deposit', initialPartners[0], 5000, '2026-10-12', 'تمويل شراء بضاعة'),
+  ownerVoucher('vouch_own_4', 'OWN-2026-004', 'owner_withdrawal', initialPartners[0], 3000, '2026-11-01', 'سحب شهري'),
   {
     id: 'vouch_1',
     voucherNumber: 'REC-2026-001',

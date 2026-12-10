@@ -740,7 +740,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </span>
                     </div>
                     <div className="text-slate-600 mt-1">
-                      {v.partyName || v.employeeName || 'حركة مباشرة'} • <span className="text-slate-400">{v.date}</span>
+                      {v.partyName || v.employeeName || v.partnerName || 'حركة مباشرة'} • <span className="text-slate-400">{v.date}</span>
                     </div>
                   </div>
 

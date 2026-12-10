@@ -9,6 +9,7 @@ import {
   UserSquare2,
   BarChart3,
   Package,
+  Handshake,
 } from 'lucide-react';
 
 export type TabType =
@@ -19,6 +20,7 @@ export type TabType =
   | 'treasuries'
   | 'parties'
   | 'employees'
+  | 'partners'
   | 'reports'
   | 'users';
 
@@ -46,6 +48,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab }) => 
       hint: 'الرواتب والسلف والعمولات',
       icon: UserSquare2,
       allowed: settings.showEmployees !== false && (perms.canManageEmployees || perms.canViewEmployeeFinancials || isAdmin),
+    },
+    {
+      id: 'partners' as TabType,
+      label: 'الشركاء',
+      hint: 'سحوبات وإيداعات المالك والشركاء',
+      icon: Handshake,
+      allowed: perms.canViewReports || isAdmin,
     },
     { id: 'reports' as TabType, label: 'التقارير', hint: 'الأرباح وكشوف الحساب', icon: BarChart3, allowed: perms.canViewReports || isAdmin },
   ].filter((item) => item.allowed || item.id === currentTab);

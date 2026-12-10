@@ -1,3 +1,4 @@
+import { parsePartnerNames } from '../../utils/partners';
 /**
  * معالج الإعداد الأول: يظهر عند تثبيت البرنامج لأول مرة.
  * يتيح البدء بمؤسسة جديدة نظيفة، أو تحميل بيانات تجريبية للتجربة والعرض.
@@ -36,6 +37,7 @@ export const SetupWizard: React.FC = () => {
   const [email, setEmail] = useState('');
   const [currency, setCurrency] = useState('د.ل');
   const [logoUrl, setLogoUrl] = useState<string | undefined>();
+  const [ownerNames, setOwnerNames] = useState('');
 
   const [adminName, setAdminName] = useState('');
   const [username, setUsername] = useState('admin');
@@ -94,6 +96,11 @@ export const SetupWizard: React.FC = () => {
         brandColor,
         setupCompleted: true,
       };
+      b.partners = parsePartnerNames(ownerNames).map((name, i) => ({
+        id: `partner_${Date.now()}_${i}`,
+        name,
+        createdAt: new Date().toISOString().substring(0, 10),
+      }));
       const cash = Number(openingCash) || 0;
       b.treasuries = b.treasuries.map((t) => ({ ...t, openingBalance: cash }));
       await completeSetup(b);
@@ -194,6 +201,11 @@ export const SetupWizard: React.FC = () => {
                   <label className={labelCls}>البريد الإلكتروني</label>
                   <input className={inputCls} dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="info@example.com" />
                 </div>
+              </div>
+              <div>
+                <label className={labelCls}>المالك أو الشركاء (اختياري)</label>
+                <input className={inputCls} value={ownerNames} onChange={(e) => setOwnerNames(e.target.value)} placeholder="مثال: أحمد سالم، خالد عمر" />
+                <p className="text-[11px] text-slate-500 mt-1">لتسجيل سحوباتهم. إن كانوا أكثر من واحد افصل بينهم بفاصلة.</p>
               </div>
               <div>
                 <label className={labelCls}>العنوان</label>

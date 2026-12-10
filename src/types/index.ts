@@ -115,6 +115,8 @@ export type VoucherSubType =
   | 'supplier_payment'   // دفع مستحقات مورد
   | 'customer_receipt'   // قبض دفعة من عميل
   | 'salary_payout'      // صرف راتب أو مستحقات موظف
+  | 'owner_withdrawal'   // سحب المالك / الشريك
+  | 'owner_deposit'      // إيداع (تمويل) من المالك / الشريك
   | 'other';             // أخرى
 
 export interface Voucher {
@@ -122,9 +124,12 @@ export interface Voucher {
   voucherNumber: string; // رقم السند
   type: VoucherType; // قبض أو صرف
   subType: VoucherSubType;
-  partyType: 'party' | 'employee' | 'none';
+  partyType: 'party' | 'employee' | 'partner' | 'none';
   partyId?: string;
   partyName?: string;
+  /** المالك / الشريك في سندات السحب والإيداع */
+  partnerId?: string;
+  partnerName?: string;
   employeeId?: string;
   employeeName?: string;
   amount: number;
@@ -134,6 +139,17 @@ export interface Voucher {
   referenceInvoiceNumber?: string; // رقم الفاتورة الورقية المرتبطة إن وجدت
   notes?: string;
   createdBy: string;
+  createdAt: string;
+}
+
+/** مالك أو شريك في المنشأة (لتسجيل سحوباته وإيداعاته) */
+export interface Partner {
+  id: string;
+  name: string;
+  phone?: string;
+  /** نسبة الشراكة (اختيارية، للعرض فقط) */
+  sharePercent?: number;
+  notes?: string;
   createdAt: string;
 }
 

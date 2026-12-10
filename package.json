@@ -1,7 +1,7 @@
 {
   "name": "sanad",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "node scripts/gen-dark-css.mjs && vite --port=3000",
@@ -32,6 +32,7 @@
     "electron-updater": "^6.8.11",
     "esbuild": "^0.28.0",
     "lucide-react": "^0.546.0",
+    "marked": "^18.4.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "tailwindcss": "^4.3.3",

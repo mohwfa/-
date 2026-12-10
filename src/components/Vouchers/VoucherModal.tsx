@@ -10,6 +10,8 @@ interface VoucherModalProps {
   voucherToEdit?: Voucher | null;
   initialType?: VoucherType;
   initialPartyId?: string;
+  /** لفتح السند مباشرة على نوع محدد (مثل سحب المالك) */
+  initialSubType?: VoucherSubType;
   onSavedAndPrint?: (voucher: Voucher) => void;
 }
 
@@ -19,14 +21,19 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
   voucherToEdit,
   initialType = 'receipt',
   initialPartyId,
+  initialSubType,
   onSavedAndPrint,
 }) => {
-  const { parties, treasuries, employees, settings, getPartyBalance, addVoucher, updateVoucher, addToast } = useApp();
+  const { parties, treasuries, employees, partners, addPartner, settings, getPartyBalance, addVoucher, updateVoucher, addToast } =
+    useApp();
 
   const [type, setType] = useState<VoucherType>(initialType);
   const [voucherNumber, setVoucherNumber] = useState('');
   const [subType, setSubType] = useState<VoucherSubType>('customer_receipt');
-  const [partyType, setPartyType] = useState<'party' | 'employee' | 'none'>('party');
+  const [partyType, setPartyType] = useState<Voucher['partyType']>('party');
+  const [partnerId, setPartnerId] = useState('');
+  const [newPartnerName, setNewPartnerName] = useState('');
+  const isOwner = subType === 'owner_withdrawal' || subType === 'owner_deposit';
   const [partyId, setPartyId] = useState('');
   const [employeeId, setEmployeeId] = useState('');
   const [amount, setAmount] = useState<number | ''>('');
@@ -44,6 +51,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
       setPartyType(voucherToEdit.partyType);
       setPartyId(voucherToEdit.partyId || '');
       setEmployeeId(voucherToEdit.employeeId || '');
+      setPartnerId(voucherToEdit.partnerId || '');
       setAmount(voucherToEdit.amount);
       setPaymentMethod(voucherToEdit.paymentMethod);
       setTreasuryId(voucherToEdit.treasuryId);
@@ -70,6 +78,15 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
         const cashParty = parties.find((p) => p.id === 'party_cash');
         setPartyId(cashParty ? cashParty.id : parties[0]?.id || '');
       }
+      if (initialSubType) {
+        setSubType(initialSubType);
+        if (initialSubType === 'owner_withdrawal' || initialSubType === 'owner_deposit') {
+          setPartyType('partner');
+          setVoucherNumber(`OWN-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`);
+        }
+      }
+      setPartnerId(partners[0]?.id || '');
+      setNewPartnerName('');
 
       setEmployeeId(employees[0]?.id || '');
       setAmount('');
@@ -79,7 +96,14 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
       setReferenceInvoiceNumber('');
       setNotes('');
     }
-  }, [voucherToEdit, isOpen, initialType, initialPartyId, parties, treasuries, employees]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voucherToEdit, isOpen, initialType, initialPartyId, initialSubType]);
+
+  const changeSubType = (st: VoucherSubType) => {
+    setSubType(st);
+    if (st === 'owner_withdrawal' || st === 'owner_deposit') setPartyType('partner');
+    else if (partyType === 'partner') setPartyType('party');
+  };
 
   if (!isOpen) return null;
 
@@ -109,6 +133,28 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
 
     let pName: string | undefined = undefined;
     let eName: string | undefined = undefined;
+    let ownerId: string | undefined = undefined;
+    let ownerName: string | undefined = undefined;
+
+    if (isOwner) {
+      if (partners.length === 0) {
+        if (!newPartnerName.trim()) {
+          addToast('error', 'يرجى كتابة اسم المالك');
+          return;
+        }
+        const created = addPartner({ name: newPartnerName.trim() });
+        ownerId = created.id;
+        ownerName = created.name;
+      } else {
+        const p = partners.find((x) => x.id === partnerId);
+        if (!p) {
+          addToast('error', 'يرجى اختيار المالك / الشريك');
+          return;
+        }
+        ownerId = p.id;
+        ownerName = p.name;
+      }
+    }
 
     if (partyType === 'party' && partyId) {
       pName = parties.find((p) => p.id === partyId)?.name;
@@ -120,16 +166,18 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
       voucherNumber: voucherNumber.trim(),
       type,
       subType,
-      partyType,
-      partyId: partyType === 'party' ? partyId : undefined,
+      partyType: isOwner ? 'partner' : partyType === 'partner' ? 'none' : partyType,
+      partyId: !isOwner && partyType === 'party' ? partyId : undefined,
+      partnerId: ownerId,
+      partnerName: ownerName,
       partyName: pName,
-      employeeId: partyType === 'employee' ? employeeId : undefined,
+      employeeId: !isOwner && partyType === 'employee' ? employeeId : undefined,
       employeeName: eName,
       amount: Number(amount),
       paymentMethod,
       treasuryId,
       date,
-      referenceInvoiceNumber: referenceInvoiceNumber.trim(),
+      referenceInvoiceNumber: isOwner ? '' : referenceInvoiceNumber.trim(),
       notes: notes.trim(),
     };
 
@@ -169,12 +217,16 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
               <h2 className="text-base sm:text-lg font-black text-slate-900">
                 {voucherToEdit
                   ? 'تعديل السند المالي'
+                  : subType === 'owner_withdrawal'
+                  ? 'سحب المالك / الشريك'
+                  : subType === 'owner_deposit'
+                  ? 'إيداع (تمويل) من المالك / الشريك'
                   : type === 'receipt'
                   ? 'إصدار سند قبض (استلام أموال)'
                   : 'إصدار سند صرف (دفع أموال)'}
               </h2>
               <p className="text-xs text-slate-500">
-                إيصالات قبض ودفع ثمن الفواتير، الدفعات المقدمة، أو المصروفات
+                {isOwner ? 'لا يُحسب مصروفاً ولا يؤثر على الأرباح' : 'قبض أو دفع مبلغ مالي'}
               </p>
             </div>
           </div>
@@ -194,7 +246,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
               type="button"
               onClick={() => {
                 setType('receipt');
-                setSubType('customer_receipt');
+                changeSubType(isOwner ? 'owner_deposit' : 'customer_receipt');
               }}
               className={`py-2.5 px-3 rounded-xl font-bold border transition-all flex items-center justify-center gap-2 ${
                 type === 'receipt'
@@ -209,7 +261,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
               type="button"
               onClick={() => {
                 setType('payment');
-                setSubType('supplier_payment');
+                changeSubType(isOwner ? 'owner_withdrawal' : 'supplier_payment');
               }}
               className={`py-2.5 px-3 rounded-xl font-bold border transition-all flex items-center justify-center gap-2 ${
                 type === 'payment'
@@ -250,7 +302,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
             <label className="block text-xs font-bold text-slate-700 mb-1.5">سبب وغرض السند:</label>
             <select
               value={subType}
-              onChange={(e) => setSubType(e.target.value as VoucherSubType)}
+              onChange={(e) => changeSubType(e.target.value as VoucherSubType)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-medium"
             >
               {type === 'receipt' ? (
@@ -258,6 +310,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
                   <option value="customer_receipt">قبض دفعة من عميل / تسوية حساب</option>
                   <option value="invoice_payment">قبض ثمن فاتورة مبيعات ورقية</option>
                   <option value="advance_payment">دفعة مقدمة / عربون على الحساب</option>
+                  <option value="owner_deposit">إيداع (تمويل) من المالك / شريك</option>
                   <option value="direct_deposit">إيداع نقدي مباشر في الخزينة/المصرف</option>
                   <option value="other">قبض نقدي آخر</option>
                 </>
@@ -267,6 +320,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
                   <option value="purchase_payment">دفع قيمة مشتريات ورقية</option>
                   <option value="expense_payment">دفع مصروفات تشغيلية</option>
                   <option value="advance_payment">دفعة مقدمة لمورد / عربون</option>
+                  <option value="owner_withdrawal">سحب المالك / شريك</option>
                   <option value="direct_withdrawal">سحب نقدي مباشر من الخزينة/المصرف</option>
                   <option value="other">صرف نقدي آخر</option>
                 </>
@@ -274,7 +328,44 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
             </select>
           </div>
 
+          {isOwner && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                {partners.length > 1 ? 'الشريك:' : 'المالك:'}
+              </label>
+              {partners.length === 0 ? (
+                <div className="space-y-1">
+                  <input
+                    type="text"
+                    value={newPartnerName}
+                    onChange={(e) => setNewPartnerName(e.target.value)}
+                    placeholder="اكتب اسم المالك"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                  <p className="text-[11px] text-slate-500">سيُحفظ في «الشركاء». إن كان للمنشأة أكثر من شريك أضفهم من هناك.</p>
+                </div>
+              ) : partners.length === 1 ? (
+                <div className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-800">
+                  {partners[0].name}
+                </div>
+              ) : (
+                <select
+                  value={partnerId}
+                  onChange={(e) => setPartnerId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-medium"
+                >
+                  {partners.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
           {/* Party Selection Type */}
+          {!isOwner && (
           <div>
             <div className="flex justify-between items-center mb-1.5">
               <label className="block text-xs font-bold text-slate-700">
@@ -378,6 +469,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
               </select>
             )}
           </div>
+          )}
 
           {/* Amount Box */}
           <div
@@ -456,6 +548,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
           </div>
 
           {/* Reference Invoice # */}
+          {!isOwner && (
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
               رقم الفاتورة الورقية المرتبطة (إن وجدت)
@@ -468,6 +561,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
             />
           </div>
+          )}
 
           {/* Notes */}
           <div>

@@ -11,6 +11,7 @@ import {
   Invoice,
   Party,
   Item,
+  Partner,
   Treasury,
   TreasuryTransfer,
   User,
@@ -23,6 +24,7 @@ import {
   initialInvoices,
   initialParties,
   initialItems,
+  initialPartners,
   initialTreasuries,
   initialUsers,
   initialVouchers,
@@ -103,6 +105,7 @@ export const COLLECTION_KEYS = [
   'users',
   'fiscal_years',
   'items',
+  'partners',
 ] as const;
 export const KV_KEYS = ['settings', 'currentUser', 'isLocked'] as const;
 export type StorageKey = (typeof COLLECTION_KEYS)[number] | (typeof KV_KEYS)[number];
@@ -121,6 +124,7 @@ export interface SingleCompanyBundle {
   isLocked: boolean;
   fiscalYears: FiscalYearArchive[];
   items: Item[];
+  partners: Partner[];
 }
 
 function readLocal(key: string): unknown {
@@ -196,6 +200,7 @@ export function createFreshBundle(): SingleCompanyBundle {
     isLocked: false,
     fiscalYears: [],
     items: [],
+    partners: [],
   };
 }
 
@@ -215,6 +220,7 @@ export function createDemoBundle(): SingleCompanyBundle {
     isLocked: false,
     fiscalYears: [],
     items: initialItems,
+    partners: initialPartners,
   };
 }
 
@@ -249,6 +255,7 @@ export function buildBundle(raw: Record<string, unknown>, options: { lockOnStart
     isLocked,
     fiscalYears: pick<FiscalYearArchive[]>('fiscal_years', []),
     items: pick<Item[]>('items', []),
+    partners: pick<Partner[]>('partners', []),
   };
 }
 
@@ -278,6 +285,7 @@ export async function persistBundle(b: SingleCompanyBundle): Promise<void> {
     ['isLocked', b.isLocked],
     ['fiscal_years', b.fiscalYears],
     ['items', b.items],
+    ['partners', b.partners || []],
   ];
   for (const [k, v] of entries) await persistItem(k, v);
 }

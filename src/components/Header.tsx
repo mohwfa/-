@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { desktopApi } from '../utils/storage';
 import { useLicense } from '../context/LicenseContext';
-import type { InvoiceType, VoucherType } from '../types';
+import type { InvoiceType, VoucherSubType, VoucherType } from '../types';
 import {
   Plus,
   UserCheck,
@@ -27,11 +27,12 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   KeyRound,
+  HandCoins,
 } from 'lucide-react';
 
 interface HeaderProps {
   onOpenNewInvoice: (type: InvoiceType) => void;
-  onOpenNewVoucher: (type: VoucherType) => void;
+  onOpenNewVoucher: (type: VoucherType, subType?: VoucherSubType) => void;
   onNavigateToUsers: () => void;
   onOpenCompanySettings: (tab?: SettingsTab) => void;
   onOpenBackups?: () => void;
@@ -122,6 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
     ? [
         { icon: ArrowDownCircle, label: 'قبض دفعة', run: () => onOpenNewVoucher('receipt') },
         { icon: ArrowUpCircle, label: 'دفع مبلغ', run: () => onOpenNewVoucher('payment') },
+        { icon: HandCoins, label: 'سحب المالك', run: () => onOpenNewVoucher('payment', 'owner_withdrawal') },
       ]
     : [];
 

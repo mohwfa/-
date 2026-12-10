@@ -44,7 +44,7 @@ export const VoucherList: React.FC<VoucherListProps> = ({
         const q = searchTerm.toLowerCase();
         const matchesNum = v.voucherNumber.toLowerCase().includes(q);
         const matchesParty = v.partyName?.toLowerCase().includes(q) || false;
-        const matchesEmp = v.employeeName?.toLowerCase().includes(q) || false;
+        const matchesEmp = (v.employeeName || v.partnerName)?.toLowerCase().includes(q) || false;
         const matchesNotes = v.notes?.toLowerCase().includes(q) || false;
         const matchesRef = v.referenceInvoiceNumber?.toLowerCase().includes(q) || false;
         if (!matchesNum && !matchesParty && !matchesEmp && !matchesNotes && !matchesRef) return false;
@@ -228,7 +228,7 @@ export const VoucherList: React.FC<VoucherListProps> = ({
                       )}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-slate-800">
-                      {v.partyName || v.employeeName || 'حركة نقدية مباشرة'}
+                      {v.partyName || v.employeeName || v.partnerName || 'حركة نقدية مباشرة'}
                     </td>
                     <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">{v.date}</td>
                     <td className="py-3.5 px-4 font-black text-slate-900 text-sm whitespace-nowrap">

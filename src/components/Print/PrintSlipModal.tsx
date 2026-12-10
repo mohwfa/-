@@ -191,7 +191,7 @@ ${activeInvoice.notes ? `ملاحظات: ${activeInvoice.notes}` : ''}`;
 الشركة: ${settings.companyName}
 رقم السند: ${voucher.voucherNumber}
 المبلغ: ${voucher.amount} ${settings.currency}
-الجهة: ${voucher.partyName || voucher.employeeName || 'حساب نقدي مباشر'}
+الجهة: ${voucher.partyName || voucher.employeeName || voucher.partnerName || 'حساب نقدي مباشر'}
 التاريخ: ${voucher.date}
 ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
     }
@@ -217,6 +217,7 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
   const voucherCounterparty = voucher
     ? (voucher.partyId ? partyDisplayName(voucher.partyId, voucher.partyName, voucher.type) : voucher.partyName) ||
       voucher.employeeName ||
+      voucher.partnerName ||
       (voucher.subType === 'direct_deposit'
         ? 'إيداع مباشر في الخزينة'
         : voucher.subType === 'direct_withdrawal'
@@ -232,11 +233,15 @@ ${voucher.notes ? `البيان: ${voucher.notes}` : ''}`;
     supplier_payment: 'سداد مستحقات مورد',
     customer_receipt: 'دفعة من الحساب',
     salary_payout: 'صرف راتب / مستحقات',
+    owner_withdrawal: 'سحب المالك / الشريك',
+    owner_deposit: 'إيداع (تمويل) من المالك / الشريك',
     other: 'أخرى',
   };
   const voucherReason = voucher
     ? [
-        voucher.notes?.trim() || voucherSubTypeLabel[voucher.subType] || '',
+        voucher.subType === 'owner_withdrawal' || voucher.subType === 'owner_deposit'
+          ? [voucherSubTypeLabel[voucher.subType], voucher.notes?.trim()].filter(Boolean).join(' — ')
+          : voucher.notes?.trim() || voucherSubTypeLabel[voucher.subType] || '',
         voucher.referenceInvoiceNumber ? `(الفاتورة رقم ${voucher.referenceInvoiceNumber})` : '',
       ]
         .filter(Boolean)
